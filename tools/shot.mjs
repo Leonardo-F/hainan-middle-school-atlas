@@ -15,7 +15,7 @@
  * ?still=1 由 js/main.js 实现：固定随机种子、冻结时钟、只渲染一帧。
  * 每次截图前还会把天气缓动推进到稳态再重绘一帧（天气按墙钟缓动，冻结帧可能停在过渡中途）。
  *
- * 首次运行没有基准图时，会把本次截图作为基准并提示「已创建基准」，退出码 0。
+ * 使用 --init 添加缺少的基准。普通运行遇到缺失基准会明确失败。
  * 依赖本机 Chrome（可用 CHROME_PATH 指定）与 devDependencies 里的 playwright-core / pngjs。
  * 原理、加机位、阈值与已知坑见 docs/visual-regression.md。
  */
@@ -30,7 +30,7 @@ import { comparePng } from './imagediff.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'tools', 'shots');
-const BASE_DIR = path.join(OUT_DIR, 'baseline');
+const BASE_DIR = path.resolve(process.env.ATLAS_BASELINE_DIR ?? path.join(OUT_DIR, 'baseline'));
 const CUR_DIR = path.join(OUT_DIR, 'current');
 const DIFF_DIR = path.join(OUT_DIR, 'diff');
 
@@ -78,12 +78,13 @@ const MIME = {
 
 const argv = process.argv.slice(2);
 const UPDATE = argv.includes('--update');
+const INIT = argv.includes('--init');
 const ONLY = valueOf('--only');
 const THRESHOLD = parseThreshold(valueOf('--threshold'));
 // 追加到每个 URL 末尾的参数，例如 --extra=env=off 做环境反射 A/B 对比。
 const EXTRA = valueOf('--extra');
 
-const selected = ONLY ? SHOTS.filter((shot) => shot.name === ONLY) : SHOTS;
+const selected = ONLY ? SHOTS.filter((shot) => ONLY.split(',').includes(shot.name)) : SHOTS;
 if (ONLY && selected.length === 0) {
   console.error(`未知机位：${ONLY}\n可选：${SHOTS.map((shot) => shot.name).join(', ')}`);
   process.exit(2);
@@ -158,7 +159,7 @@ function createServer() {
  */
 async function capture(browser, baseUrl, shot) {
   const [width, height] = shot.viewport;
-  const mobile = width < 600;
+  const mobile = shot.touch ?? width < 600;
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,
@@ -171,14 +172,20 @@ async function capture(browser, baseUrl, shot) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    page.on('requestfailed', (request) => {
+      if (request.failure()?.errorText !== 'net::ERR_ABORTED') errors.push(request.url());
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) errors.push(`${response.status()} ${response.url()}`);
+    });
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
     });
     const suffix = EXTRA ? `&${EXTRA}` : '';
     const url = `${baseUrl}/${ENTRY}?still=1&nointro=1&${shot.query}${suffix}`;
     await page.goto(url, { waitUntil: 'load', timeout: 60000 });
-    await page.waitForFunction('window.__campusReady === true', { timeout: 60000 });
-    await page.waitForFunction('window.__stillReady === true', { timeout: 30000 });
+    await page.waitForFunction('window.__campusReady === true', null, { timeout: 90000 });
+    await page.waitForFunction('window.__stillReady === true', null, { timeout: 90000 });
     // 等交互提示的 1.8s CSS 延迟走完，避免页面启动快慢导致截图时有时无。
     // spot 机位在打开图志时会 markInteracted()，提示按设计保持隐藏（delay 0s）。
     await page.waitForFunction(
@@ -216,7 +223,7 @@ async function capture(browser, baseUrl, shot) {
       { ticks: WEATHER_SETTLE_TICKS, step: WEATHER_SETTLE_STEP }
     );
     const buffer = await page.screenshot({ type: 'png' });
-    if (errors.length) console.warn(`  ! ${shot.name}: 控制台有 ${errors.length} 条错误（首条：${errors[0]}）`);
+    if (errors.length) throw new Error(`${shot.name}: ${errors.join(" | ")}`);
     return buffer;
   } finally {
     await context.close();
@@ -238,7 +245,7 @@ const baseUrl = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({
   executablePath: resolveChrome(),
   headless: true,
-  args: ['--no-sandbox', '--disable-crashpad', '--disable-breakpad', '--hide-scrollbars']
+  args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--disable-crashpad', '--hide-scrollbars']
 });
 
 const results = [];
@@ -274,11 +281,15 @@ try {
     }
 
     if (!hadBaseline) {
-      // 首次运行：没有可比较的基准，自动创建并提示。
-      await writeFile(basePath, buffer);
-      created += 1;
-      results.push({ name: shot.name, status: 'baseline-created' });
-      console.log('已创建基准');
+      if (INIT) {
+        await writeFile(basePath, buffer);
+        created += 1;
+        results.push({ name: shot.name, status: 'baseline-created' });
+        console.log('已创建基准');
+      } else {
+        results.push({ name: shot.name, status: 'missing' });
+        console.log('缺少基准');
+      }
       continue;
     }
 
@@ -301,7 +312,7 @@ try {
   server.close();
 }
 
-const changed = results.filter((r) => r.status === 'changed' || r.status === 'size-mismatch');
+const changed = results.filter((r) => ['changed', 'size-mismatch', 'missing'].includes(r.status));
 
 console.log('');
 if (UPDATE) {

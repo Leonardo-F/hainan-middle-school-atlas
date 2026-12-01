@@ -1,5 +1,7 @@
 # 目录结构 · 海南中学校园图志
 
+第二轮的共享校园数据、空间检查、编辑器和取景簿分层见 [架构](architecture.md)。下表保留原有基础模块的索引。
+
 > README 只保留速览；这里是完整清单。各层职责与改动约束见 [contributing.md](contributing.md)，新增校区见 [campuses.md](campuses.md)。
 
 ```text

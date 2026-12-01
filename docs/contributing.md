@@ -116,3 +116,7 @@ view  = front | persp | aerial | side | back
 - [ ] 影响画面 → `npm run shots` 无意外差异（或已 `shots:update` 并说明原因）。
 - [ ] 新增/修改的文字没有夸大「真实/复原」的确定性，边界项已写入 [accuracy.md](accuracy.md)。
 - [ ] `docs/changelog.md` 已有对应记录；相关文档链接有效。
+
+## 提交校园数据修正
+
+可用 [编辑器](editor.md) 导出带基线的 JSON 补丁，附公开来源与适用范围。改动默认数据后运行 `npm test`、`npm run test:browser`、`npm run build` 和 `npm run check:build`。视觉基准的更新流程见 [视觉回归](visual-regression.md)。

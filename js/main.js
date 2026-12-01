@@ -1,15 +1,17 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/OrbitControls.js';
+import { MathUtils, Vector3, Clock, WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping, PCFSoftShadowMap, Scene, Color, PerspectiveCamera, Raycaster, Vector2, Euler } from 'three';
+import { DIVISION_NAMES, isJuniorLandmark, FUCHENG, BUILDINGS_BY_ID } from './campus-data.js';
+import { parseCampusParam, CAMPUS_LIST, buildCampusSearch, resolveCampus } from './campuses.js';
+import { FUCHENG_VIEW, JUNIOR_BOUNDS, FUCHENG_BOUNDS, JUNIOR_SITE } from './fucheng-districts.js';
 import { buildCampus } from './campus-accurate.js';
-import {
-  CAMPUS_LIST,
-  buildCampusSearch,
-  parseCampusParam,
-  resolveCampus
-} from './campuses.js';
+import { createPet } from './pet.js';
+import { OrbitControls } from 'three/addons/OrbitControls.js';
+import { createEditor } from './features/editor.js';
+import { createPostcards } from './features/postcards.js';
+import { diagramSVG } from './features/diagrams.js';
 import { WEATHERS, createWeather } from './weather.js';
 import { createFilm, FILM_TITLE } from './film.js';
-import { createPet } from './pet.js';
+import { drawCampusMap, mapTransform } from './features/campus-map.js';
+import { containsPoint } from './core/geometry.js';
 
 /* ------------------------------------------------------------------ */
 /*  Elements & state                                                   */
@@ -17,10 +19,15 @@ import { createPet } from './pet.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const clamp = THREE.MathUtils.clamp;
+const clamp = MathUtils.clamp;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
 const params = new URLSearchParams(window.location.search);
+const divisionNames = DIVISION_NAMES;
+const isJuniorSpot = isJuniorLandmark;
+const requestedDivision = params.get('part');
+let division = Object.hasOwn(divisionNames, requestedDivision) ? requestedDivision
+  : isJuniorSpot(params.get('spot')) ? 'junior' : 'senior';
 
 /* 视觉回归（tools/shot.mjs）：?still=1 时固定随机数、冻结时钟、只渲染一帧，
    让同一机位每次截图逐像素一致。仅开发/测试使用，不影响正常访问。 */
@@ -79,7 +86,7 @@ const photoViewerImg = $('#photoViewerImg');
 const photoViewerCaption = $('#photoViewerCaption');
 const photoViewerCredit = $('#photoViewerCredit');
 const photoViewerClose = $('#photoViewerClose');
-const indexNav = $('#index');
+$('#index');
 const indexList = $('#indexList');
 const markerLayer = $('#markers');
 const tourButton = $('#tourButton');
@@ -115,12 +122,18 @@ const cursorEl = $('#cursor');
 const minimap = $('#minimap');
 const planDialog = $('#planDialog');
 const planMap = $('#planMap');
+let planScope = 'both';
 const planLandmarks = $('#planLandmarks');
 const planColors = {
   hall1: '#86523d',
   science: '#356759',
   art: '#946538',
   hall3: '#4d6179'
+};
+const juniorPlanColors = {
+  'junior-gate': '#86523d',
+  'junior-teaching': '#4d6179',
+  'junior-field': '#356759'
 };
 const aboutDialog = $('#aboutDialog');
 const interactionHint = $('#interactionHint');
@@ -139,6 +152,7 @@ const studentViewSub = $('#studentViewSub');
 const exitStudentViewButton = $('#exitStudentView');
 
 const state = {
+  workspaceMode: null,
   campusId: ACTIVE_CAMPUS.id,
   switching: false,
   activeId: null,
@@ -178,12 +192,14 @@ let lookDrag = null;
 let petPanelAnchorSaved = null;
 let petPanelMoved = false;
 let petHudTick = 0;
-let filmUiCache = { index: -1, seconds: -1, duration: -1, recording: null };
+let filmUiCache = { index: -1, seconds: -1, duration: -1};
 let raycaster;
 let pointerNdc;
 let clock;
 let lastFrame = 0;
 let cameraTween = null;
+let workspaceMode = null;
+let workspaceModes;
 let markerEntries = [];
 let mapDpr = 1;
 let mapW = 0;
@@ -194,8 +210,8 @@ let lastHoverRay = 0;
 let cursorTarget = { x: 0, y: 0 };
 let cursorPos = { x: 0, y: 0 };
 let hasCustomCursor = false;
-const studentEye = new THREE.Vector3();
-const studentLook = new THREE.Vector3();
+const studentEye = new Vector3();
+const studentLook = new Vector3();
 
 /** 当前 active 校区的桌面端总览取景；相机数据以 js/data.js 定稿值为准。 */
 function buildDesktopOverview(campusEntry) {
@@ -225,7 +241,10 @@ const MOBILE_FRAME_WIDTH = {
   stone: 15,
   confucius: 11,
   bronze: 13,
-  stand: 42
+  stand: 42,
+  'junior-gate': 18,
+  'junior-teaching': 46,
+  'junior-field': 50
 };
 
 function isPhoneLayout() {
@@ -236,7 +255,6 @@ function isPhoneLayout() {
    decision is based on the card's aspect ratio rather than the window's. */
 let viewW = 0;
 let viewH = 0;
-const BASE_VIEW_ASPECT = 1.6;
 
 function measureViewport() {
   const w = canvas ? canvas.clientWidth : 0;
@@ -261,19 +279,21 @@ const DESIGN_ASPECT = 1151 / 840;
 
 function designFov(baseFov, aspect = viewAspect()) {
   const a = clamp(aspect, 0.75, 2.6);
-  const fov = THREE.MathUtils.radToDeg(
-    2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(baseFov / 2)) * DESIGN_ASPECT) / a)
+  const fov = MathUtils.radToDeg(
+    2 * Math.atan((Math.tan(MathUtils.degToRad(baseFov / 2)) * DESIGN_ASPECT) / a)
   );
   return clamp(fov, 18, 72);
 }
 
 function getOverviewView() {
+  if (division === 'both') return { ...FUCHENG_VIEW, fov: designFov(FUCHENG_VIEW.fov) };
+  if (division === 'junior') return getSpotView(LANDMARKS.find((spot) => spot.id === 'junior'));
   const aspect = viewAspect();
   if (isPhoneLayout() && aspect < 1.15) {
     // Portrait scene card: a higher, closer aerial fills the tall card; the FOV
     // keeps the 90%-width composition tuned at the 390×844 card aspect (0.834).
-    const fov = THREE.MathUtils.radToDeg(
-      2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(40.5) / 2) * 0.834) / aspect)
+    const fov = MathUtils.radToDeg(
+      2 * Math.atan((Math.tan(MathUtils.degToRad(40.5) / 2) * 0.834) / aspect)
     );
     return {
       position: [-140, 350, -320],
@@ -289,10 +309,16 @@ function getOverviewView() {
 }
 
 function getTopView() {
+  if (division !== 'senior') {
+    const view = getOverviewView();
+    const [x, , z] = view.target;
+    const height = division === 'both' ? 655 : 225;
+    return { position: [x, height, z + height * 0.165], target: [x, 0, z], fov: view.fov };
+  }
   const aspect = viewAspect();
   if (isPhoneLayout() && aspect < 1.15) {
-    const fov = THREE.MathUtils.radToDeg(
-      2 * Math.atan((Math.tan(THREE.MathUtils.degToRad(27) / 2) * 0.834) / aspect)
+    const fov = MathUtils.radToDeg(
+      2 * Math.atan((Math.tan(MathUtils.degToRad(27) / 2) * 0.834) / aspect)
     );
     return {
       position: [0, 720, 55],
@@ -331,11 +357,11 @@ function getSpotView(spot) {
     };
   }
   const fov = 52;
-  const target = new THREE.Vector3(...spot.camera.target);
-  const offset = new THREE.Vector3(...spot.camera.position).sub(target);
+  const target = new Vector3(...spot.camera.target);
+  const offset = new Vector3(...spot.camera.position).sub(target);
   const desiredWidth =
     ((ACTIVE_CAMPUS.mobile?.frameWidth?.[spot.id] ?? MOBILE_FRAME_WIDTH[spot.id]) || 30) * 1.16;
-  const requiredDistance = desiredWidth / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect);
+  const requiredDistance = desiredWidth / (2 * Math.tan(MathUtils.degToRad(fov / 2)) * aspect);
   const distance = Math.max(offset.length(), requiredDistance);
   offset.setLength(distance);
   return {
@@ -392,6 +418,8 @@ async function boot() {
       window.matchMedia('(hover: hover) and (pointer: fine)').matches && !coarsePointer;
     if (hasCustomCursor) document.documentElement.classList.add('has-custom-cursor');
     setupUI();
+    applyDivision();
+    setupWorkspaceModes();
     setupEvents();
     if (params.get('pet') === 'off') pet?.setVisible(false);
     if (params.get('pet') === 'on') pet?.setVisible(true);
@@ -427,7 +455,7 @@ async function boot() {
       stopFilm: (options = {}) => stopFilm(options),
       switchCampus
     };
-    clock = new THREE.Clock();
+    clock = new Clock();
     lastFrame = performance.now();
     renderer.shadowMap.needsUpdate = true;
     renderer.setAnimationLoop(renderFrame);
@@ -455,7 +483,7 @@ async function boot() {
 
 function setupRenderer() {
   measureViewport();
-  renderer = new THREE.WebGLRenderer({
+  renderer = new WebGLRenderer({
     canvas,
     antialias: true,
     alpha: false,
@@ -463,24 +491,24 @@ function setupRenderer() {
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(viewW, viewH, false);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.22;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.setClearColor(0xeadfca, 1);
 }
 
 function setupSceneGraph() {
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color('#eadfca');
+  scene = new Scene();
+  scene.background = new Color('#eadfca');
 
-  const initialPosition = new THREE.Vector3(-280, 235, -420);
+  const initialPosition = new Vector3(-280, 235, -420);
   const initialView = getOverviewView();
-  const target = new THREE.Vector3(...initialView.target);
-  camera = new THREE.PerspectiveCamera(38, viewW / Math.max(1, viewH), 0.2, 3200);
+  const target = new Vector3(...initialView.target);
+  camera = new PerspectiveCamera(38, viewW / Math.max(1, viewH), 0.2, 3200);
   camera.position.copy(initialPosition);
 
   controls = new OrbitControls(camera, canvas);
@@ -498,12 +526,12 @@ function setupSceneGraph() {
   controls.enablePan = true;
   controls.update();
 
-  raycaster = new THREE.Raycaster();
-  pointerNdc = new THREE.Vector2();
+  raycaster = new Raycaster();
+  pointerNdc = new Vector2();
 }
 
 function setupIntroCamera() {
-  if (reducedMotion || params.get('nointro')) {
+  if (division !== 'senior' || reducedMotion || params.get('nointro')) {
     const overview = getOverviewView();
     camera.position.fromArray(overview.position);
     controls.target.fromArray(overview.target);
@@ -567,7 +595,7 @@ function shouldShowCover() {
   if (STILL) return false;
   if (params.get('cover') === '0') return false;
   if (params.get('cover') === '1') return true;
-  if (params.get('nointro')) return false;
+  if (params.get('nointro') || params.get('game') === '1' || params.get('editor') === '1') return false;
   if (params.get('spot') || params.get('view')) return false;
   if (params.get('film') === '1' || params.get('film') === 'true') return false;
   if (params.get('record') === '1' || params.get('record') === 'true') return false;
@@ -600,7 +628,7 @@ function syncCoverCta() {
 }
 
 function openCover({ initial = false } = {}) {
-  if (!loading) return;
+  if (!loading || workspaceMode) return;
   if (film?.isPlaying?.()) stopFilm({ silent: true });
   if (state.tourActive) stopTour();
   state.coverOpen = true;
@@ -636,10 +664,14 @@ function revealAtlas({ delay = 0 } = {}) {
   const targetSpot = params.get('spot');
   const view = params.get('view');
   window.setTimeout(() => {
-    // 若启动延迟期间用户已经进入学生视角，不要再用总览机位覆盖。
-    if (state.studentFollow) return;
-    if (targetSpot && LANDMARKS.some((item) => item.id === targetSpot)) {
-      openSpot(targetSpot, { fromTour: false, duration: reducedMotion ? 0 : 1700, source: 'query' });
+    if (params.get('game') === '1' || params.get('editor') === '1') {
+      if (!workspaceMode) openWorkspaceMode(params.get('game') === '1' ? 'game' : 'editor');
+      return;
+    }
+    // Respect any view the visitor picked while the loading screen was leaving.
+    if (state.studentFollow || app.classList.contains('has-interacted')) return;
+    if (targetSpot && districtLandmarks().some((item) => item.id === targetSpot)) {
+      openSpot(targetSpot, { fromTour: false, duration: reducedMotion ? 0 : 1700});
       return;
     }
     if (view === 'top') {
@@ -668,11 +700,50 @@ function setupUI() {
     ? '单指旋转 · 双指缩放 · 轻触建筑'
     : '拖动旋转 · 滚轮缩放 · 点击建筑';
 
+  buildLandmarkIndex();
+
+  const sources = $('#sourceList');
+  if (sources) {
+    sources.innerHTML = '';
+    SOURCES.forEach((source) => {
+      const li = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = source.url;
+      link.target = '_blank';
+      link.rel = 'noreferrer noopener';
+      link.textContent = source.label;
+      li.appendChild(link);
+      sources.appendChild(li);
+    });
+  }
+
+  syncCampusViews();
+  renderCampusSwitcher();
+  applyCampusBranding();
+  applyFeatureFlags();
+}
+
+function spotInDivision(id) {
+  if (division === 'both') return true;
+  return (division === 'junior') === isJuniorSpot(id);
+}
+
+function districtLandmarks() {
+  return LANDMARKS.filter(({ id }) => spotInDivision(id));
+}
+
+function divisionBounds() {
+  if (division === 'junior') return JUNIOR_BOUNDS;
+  return division === 'both' ? FUCHENG_BOUNDS : SITE.bounds;
+}
+
+function buildLandmarkIndex() {
+  const spots = districtLandmarks();
   indexList.innerHTML = '';
   markerLayer.innerHTML = '';
   markerEntries = [];
 
-  LANDMARKS.forEach((spot, i) => {
+  spots.forEach((spot, i) => {
     const li = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
@@ -686,7 +757,7 @@ function setupUI() {
     `;
     button.addEventListener('click', () => {
       stopTour();
-      openSpot(spot.id, { source: 'index' });
+      openSpot(spot.id, { });
     });
     li.appendChild(button);
     indexList.appendChild(li);
@@ -709,7 +780,7 @@ function setupUI() {
       `;
       marker.addEventListener('click', () => {
         stopTour();
-        openSpot(spot.id, { source: 'marker' });
+        openSpot(spot.id, { });
       });
       marker.addEventListener('pointerenter', () => {
         if (hasCustomCursor) cursorEl.classList.add('is-hover');
@@ -721,40 +792,51 @@ function setupUI() {
 
       markerEntries.push({
         el: marker,
-        anchor: new THREE.Vector3(...spot.anchor),
+        anchor: new Vector3(...spot.anchor),
         id: spot.id,
-        priority: LANDMARKS.length - i
+        priority: spots.length - i
       });
     }
   });
 
   const countEl = $('.index__count');
-  if (countEl) countEl.textContent = `${String(LANDMARKS.length).padStart(2, '0')} SPOTS`;
+  if (countEl) countEl.textContent = `${String(spots.length).padStart(2, '0')} SPOTS`;
   if (coverSpotCount) coverSpotCount.textContent = `${LANDMARKS.length} 处地景`;
-  // 编号区间跟随 LANDMARKS 数量，新增地标时无需再改 index.html。
   if (indexRange) {
-    indexRange.textContent = `01—${String(LANDMARKS.length).padStart(2, '0')}`;
+    indexRange.textContent = spots.length > 1 ? `${spots[0].index}—${spots.at(-1).index}` : spots[0]?.index ?? '';
   }
+}
 
-  const sources = $('#sourceList');
-  if (sources) {
-    sources.innerHTML = '';
-    SOURCES.forEach((source) => {
-      const li = document.createElement('li');
-      const link = document.createElement('a');
-      link.href = source.url;
-      link.target = '_blank';
-      link.rel = 'noreferrer noopener';
-      link.textContent = source.label;
-      li.appendChild(link);
-      sources.appendChild(li);
-    });
+function applyDivision() {
+  app.dataset.part = division;
+  $$('[data-division]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.division === division));
+  });
+  campus.setDivision(division);
+  filmButton.hidden = division === 'junior';
+  studentButton.hidden = division === 'junior';
+  updateSceneHeading(null);
+}
+
+function showDivision(part, { moveCamera = true } = {}) {
+  markInteracted();
+  if (film?.isPlaying?.()) stopFilm({ silent: true });
+  if (state.studentFollow) exitStudentView({ silent: true });
+  if (state.studentPickMode) setStudentPickMode(false);
+  closeSpot();
+  division = part;
+  applyDivision();
+  buildLandmarkIndex();
+  drawMap();
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    if (part === 'senior') url.searchParams.delete('part');
+    else url.searchParams.set('part', part);
+    url.searchParams.delete('spot');
+    url.searchParams.delete('view');
+    history.replaceState(null, '', url);
   }
-
-  syncCampusViews();
-  renderCampusSwitcher();
-  applyCampusBranding();
-  applyFeatureFlags();
+  if (moveCamera) flyTo(getOverviewView(), reducedMotion ? 0 : 950);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1034,13 +1116,20 @@ function setupPetDrag() {
 /*  Student POV · 跟随一位学生走一段                                    */
 /* ------------------------------------------------------------------ */
 
+function visibleInScene(object) {
+  for (let node = object; node; node = node.parent) {
+    if (!node.visible) return false;
+  }
+  return true;
+}
+
 /** 射线拾取学生：先做建筑遮挡判断，避免隔着墙点中同学。 */
 function pickStudent(clientX, clientY, maxPx = 44) {
-  if (!campus?.studentGroups?.length) return null;
+  if (division === 'junior' || workspaceMode || !campus?.studentGroups?.length) return null;
   setPointerNdc(clientX, clientY);
   raycaster.setFromCamera(pointerNdc, camera);
-  const studentHits = raycaster.intersectObjects(campus.studentGroups, true);
-  const buildingHits = raycaster.intersectObjects(campus.pickables, false);
+  const studentHits = raycaster.intersectObjects(campus.studentGroups, true).filter(({ object }) => visibleInScene(object));
+  const buildingHits = raycaster.intersectObjects(campus.pickables, false).filter(({ object }) => visibleInScene(object));
   if (studentHits.length) {
     if (buildingHits.length && buildingHits[0].distance < studentHits[0].distance) return null;
     for (const hit of studentHits) {
@@ -1055,10 +1144,11 @@ function pickStudent(clientX, clientY, maxPx = 44) {
   // maxPx=0 时只用真实射线命中，用于普通模式下的「直接单击同学」。
   if (maxPx <= 0) return null;
   const rect = canvas.getBoundingClientRect();
-  const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const tanHalf = Math.tan(MathUtils.degToRad(camera.fov / 2));
   let best = null;
-  const point = new THREE.Vector3();
+  const point = new Vector3();
   for (const group of campus.studentGroups) {
+    if (!visibleInScene(group)) continue;
     group.getWorldPosition(point);
     point.y += 0.42;
     const camDist = camera.position.distanceTo(point);
@@ -1232,9 +1322,9 @@ function enterLookMode(spotId, view) {
   camera.position.fromArray(view.position);
   camera.fov = view.fov;
   camera.updateProjectionMatrix();
-  const target = new THREE.Vector3(...view.target);
+  const target = new Vector3(...view.target);
   camera.lookAt(target);
-  const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  const euler = new Euler().setFromQuaternion(camera.quaternion, 'YXZ');
   state.lookMode = {
     spotId,
     base: camera.position.clone(),
@@ -1255,7 +1345,7 @@ function updateLookMode() {
   const look = state.lookMode;
   if (!look || !camera) return;
   camera.position.copy(look.base);
-  camera.quaternion.setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, 'YXZ'));
+  camera.quaternion.setFromEuler(new Euler(look.pitch, look.yaw, 0, 'YXZ'));
   if (camera.fov !== look.fov) {
     camera.fov = look.fov;
     camera.updateProjectionMatrix();
@@ -1267,7 +1357,7 @@ function exitLookMode() {
   state.lookMode = null;
   app.classList.remove('is-look-mode');
   if (controls) {
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const forward = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
     controls.target.copy(camera.position).addScaledVector(forward, 10);
     controls.enabled = true;
     controls.update();
@@ -1280,7 +1370,7 @@ function exitLookMode() {
 function setupLookDrag() {
   if (!canvas) return;
   const onDown = (event) => {
-    if (!state.lookMode) return;
+    if (workspaceMode || !state.lookMode) return;
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1295,7 +1385,7 @@ function setupLookDrag() {
     markInteracted();
   };
   const onMove = (event) => {
-    if (!lookDrag || !state.lookMode || event.pointerId !== lookDrag.pointerId) return;
+    if (workspaceMode || !lookDrag || !state.lookMode || event.pointerId !== lookDrag.pointerId) return;
     event.preventDefault();
     const dx = event.clientX - lookDrag.startX;
     const dy = event.clientY - lookDrag.startY;
@@ -1313,6 +1403,106 @@ function setupLookDrag() {
   window.addEventListener('pointercancel', onUp);
 }
 
+function setupWorkspaceModes() {
+  const view = {
+    active: (id) => workspaceMode?.name === id,
+    close: closeWorkspaceMode,
+    division: (part) => { campus.setDivision(part); workspaceMode.dirty = true; },
+    orbit: (enabled) => { controls.enabled = enabled; },
+    ids: () => campus.editableBuildingIds(),
+    vegetation: () => campus.vegetation(),
+    preview: (edits) => { campus.previewBuildings(edits); workspaceMode.dirty = true; },
+    point: (position, target, fov) => setModeCamera({ position, target, fov }),
+    camera: () => camera,
+    overview: () => setModeCamera({ ...FUCHENG_VIEW, fov: designFov(FUCHENG_VIEW.fov) }),
+    landmark: (spot) => setModeCamera(getSpotView(spot)),
+    hour: (hour) => {
+      campus.setTime(hour || state.hour);
+      workspaceMode.dirty = true;
+      renderer.shadowMap.needsUpdate = true;
+    },
+    render: () => renderer.render(scene, camera)
+  };
+  workspaceModes = {
+    editor: createEditor($('#editorPanel'), view),
+    game: createPostcards($('#postcardPanel'), view)
+  };
+  $('#editorButton').addEventListener('click', () => openWorkspaceMode('editor'));
+  $('#gameButton').addEventListener('click', () => openWorkspaceMode('game'));
+}
+
+function setModeCamera({ position, target, fov }) {
+  controls.target.fromArray(target);
+  camera.position.fromArray(position);
+  camera.fov = fov;
+  camera.lookAt(controls.target);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  if (workspaceMode) workspaceMode.dirty = true;
+  if (STILL) renderFrame(performance.now());
+}
+
+function openWorkspaceMode(name) {
+  if (workspaceMode || state.coverOpen || state.switching || film?.isPlaying?.() || state.modalOpen) return;
+  const panel = $(name === 'editor' ? '#editorPanel' : '#postcardPanel');
+  const siblings = [$('.site-header'), $('.site-footer'), $('.narrative'), ...stageEl.children]
+    .filter((el) => el && el !== panel && !el.classList.contains('stage__viewport'));
+  workspaceMode = {
+    name, panel, siblings, dirty: true, focused: document.activeElement, scroll: window.scrollY,
+    position: camera.position.clone(), rotation: camera.quaternion.clone(),
+    target: controls.target.clone(), fov: camera.fov, controlsEnabled: controls.enabled,
+    damping: controls.enableDamping, pan: controls.enablePan, petSuppressed: pet?.isSuppressed()
+  };
+  state.workspaceMode = name;
+  lookDrag = null;
+  isPointerDown = false;
+  clearTimeout(state.tourTimer);
+  state.tourTimer = null;
+  cancelCameraTween();
+  app.classList.add('has-interacted');
+  document.documentElement.classList.add('has-campus-mode');
+  setModalCursor(true);
+  for (const el of siblings) el.inert = true;
+  controls.enableDamping = false;
+  controls.enablePan = false;
+  controls.enabled = true;
+  campus.hideSelection();
+  if (name === 'editor') campus.setStudentPaused(true);
+  pet?.setSuppressed(true);
+  panel.hidden = false;
+  resize();
+  workspaceModes[name].open();
+}
+
+function closeWorkspaceMode() {
+  if (!workspaceMode) return;
+  const snapshot = workspaceMode;
+  workspaceModes[snapshot.name].close();
+  workspaceMode = null;
+  state.workspaceMode = null;
+  snapshot.panel.hidden = true;
+  document.documentElement.classList.remove('has-campus-mode');
+  setModalCursor(false);
+  for (const el of snapshot.siblings) el.inert = false;
+  campus.setDivision(division);
+  campus.setTime(state.hour);
+  campus.setSelection(state.activeId);
+  campus.setStudentPaused(state.studentPickMode);
+  pet?.setSuppressed(snapshot.petSuppressed);
+  controls.enabled = snapshot.controlsEnabled;
+  controls.enableDamping = snapshot.damping;
+  controls.enablePan = snapshot.pan;
+  controls.target.copy(snapshot.target);
+  camera.position.copy(snapshot.position);
+  camera.quaternion.copy(snapshot.rotation);
+  camera.fov = snapshot.fov;
+  resize();
+  window.scrollTo({ top: snapshot.scroll, behavior: 'instant' });
+  snapshot.focused?.focus({ preventScroll: true });
+  if (state.tourActive) scheduleTourStep(division === 'junior' ? FUCHENG.districts.junior.tour : TOUR_ORDER);
+  if (STILL) renderFrame(performance.now());
+}
+
 function setupEvents() {
   window.addEventListener('resize', resize);
   // 真正离开页面时释放天气层；bfcache 恢复（persisted）时不销毁。
@@ -1326,7 +1516,11 @@ function setupEvents() {
     if (!document.hidden) clock.getDelta();
   });
 
+  controls.addEventListener('change', () => {
+    if (workspaceMode) workspaceMode.dirty = true;
+  });
   controls.addEventListener('start', () => {
+    if (workspaceMode) return;
     cancelCameraTween();
     if (state.tourActive) stopTour();
     markInteracted();
@@ -1337,6 +1531,7 @@ function setupEvents() {
   });
 
   canvas.addEventListener('pointerdown', (event) => {
+    if (workspaceMode) return;
     isPointerDown = true;
     pointerStart = { x: event.clientX, y: event.clientY, time: performance.now() };
     markInteracted();
@@ -1352,7 +1547,7 @@ function setupEvents() {
   });
 
   canvas.addEventListener('pointermove', (event) => {
-    if (!hasCustomCursor || event.pointerType !== 'mouse') return;
+    if (workspaceMode || !hasCustomCursor || event.pointerType !== 'mouse') return;
     const now = performance.now();
     if (now - lastHoverRay < 90 || isPointerDown) return;
     lastHoverRay = now;
@@ -1447,6 +1642,17 @@ function setupEvents() {
   minimap.addEventListener('click', handleMapClick);
   minimap.addEventListener('pointermove', handleMapHover);
   planMap?.addEventListener('click', handleMapClick);
+  $$('[data-division]').forEach((button) =>
+    button.addEventListener('click', () => showDivision(button.dataset.division))
+  );
+  $('#planBoth')?.addEventListener('click', () => setPlanScope('both'));
+  $('#planSenior')?.addEventListener('click', () => setPlanScope('senior'));
+  $('#planJuniorMap')?.addEventListener('click', () => setPlanScope('junior'));
+  $('#planJunior')?.addEventListener('click', () => openFromMap('junior'));
+  $('#planOverview')?.addEventListener('click', () => {
+    planDialog.close();
+    showDivision('both');
+  });
   $('#closePlan')?.addEventListener('click', () => planDialog.close());
   planDialog?.addEventListener('click', (event) => {
     if (event.target !== planDialog) return;
@@ -1542,6 +1748,13 @@ function handleCustomCursor(event) {
 }
 
 function handleKeyDown(event) {
+  if (workspaceMode) {
+    if (event.key === 'Escape') {
+      if (workspaceMode.name === 'game') workspaceModes.game.escape();
+      else closeWorkspaceMode();
+    }
+    return;
+  }
   if (state.coverOpen) {
     // 首次开场封面按 Enter 进入；从图志返回封面后，Esc 也可退回图志。
     if (event.key === 'Enter' || (event.key === 'Escape' && state.coverEntered)) enterAtlas();
@@ -1578,10 +1791,10 @@ function handleKeyDown(event) {
     return;
   }
   if (/^[1-8]$/.test(event.key)) {
-    const spot = LANDMARKS[Number(event.key) - 1];
+    const spot = districtLandmarks()[Number(event.key) - 1];
     if (spot) {
       stopTour();
-      openSpot(spot.id, { source: 'keyboard' });
+      openSpot(spot.id, { });
     }
     return;
   }
@@ -1655,7 +1868,7 @@ function openSpot(id, options = {}) {
   closePhotoViewer();
   if (state.studentFollow) exitStudentView();
   exitLookMode();
-  const spot = LANDMARKS.find((item) => item.id === id);
+  const spot = districtLandmarks().find((item) => item.id === id);
   if (!spot) return;
   if (film?.isPlaying?.()) stopFilm({ silent: true });
   if (!options.fromTour) stopTour();
@@ -1671,6 +1884,21 @@ function openSpot(id, options = {}) {
   infoFacts.innerHTML = spot.facts
     .map(([label, value]) => `<div class="fact"><dt>${label}</dt><dd>${value}</dd></div>`)
     .join('');
+  for (const { label, url } of spot.references ?? []) {
+    const item = document.createElement('div');
+    item.className = 'fact';
+    const term = document.createElement('dt');
+    term.textContent = '参考资料';
+    const detail = document.createElement('dd');
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = label;
+    detail.append(link);
+    item.append(term, detail);
+    infoFacts.append(item);
+  }
   infoDrawing.innerHTML = diagramSVG(spot.diagram, spot);
   renderSpotPhoto(spot);
   infoCard.scrollTop = 0;
@@ -1720,9 +1948,8 @@ function closeSpot({ stop = true } = {}) {
 }
 
 function updateSceneHeading(spot) {
-  const campusShort = ACTIVE_CAMPUS.shortName || ACTIVE_CAMPUS.name || '校园';
   const campusEn = ACTIVE_CAMPUS.en || 'CAMPUS ATLAS';
-  if (sceneTitleEl) sceneTitleEl.textContent = spot ? spot.name : `${campusShort}校园`;
+  if (sceneTitleEl) sceneTitleEl.textContent = spot ? spot.name : divisionNames[division];
   if (sceneEnEl) sceneEnEl.textContent = spot ? spot.en : campusEn;
   if (sceneKindEl) sceneKindEl.textContent = spot ? spot.kind : '自由探索';
 }
@@ -1766,10 +1993,12 @@ function updateActiveUI(id) {
 
 function stepSpot(direction) {
   if (!state.activeId) return;
-  const current = LANDMARKS.findIndex((item) => item.id === state.activeId);
-  const next = (current + direction + LANDMARKS.length) % LANDMARKS.length;
+  const spots = districtLandmarks();
+  if (spots.length < 2) return;
+  const current = spots.findIndex((item) => item.id === state.activeId);
+  const next = (current + direction + spots.length) % spots.length;
   stopTour();
-  openSpot(LANDMARKS[next].id, { source: 'pager' });
+  openSpot(spots[next].id, { });
 }
 
 function startTour() {
@@ -1782,23 +2011,24 @@ function startTour() {
   app.classList.add('is-touring');
   tourButton.setAttribute('aria-pressed', 'true');
   tourLabel.textContent = '暂停导览';
-  openSpot(TOUR_ORDER[0], { fromTour: true, duration: reducedMotion ? 0 : 2200 });
-  scheduleTourStep();
-  showToast(`自动导览 · ${String(TOUR_ORDER.length).padStart(2, '0')} 处校园地景`);
+  const order = division === 'junior' ? FUCHENG.districts.junior.tour : TOUR_ORDER;
+  openSpot(order[0], { fromTour: true, duration: reducedMotion ? 0 : 2200 });
+  scheduleTourStep(order);
+  showToast(`自动导览 · ${String(order.length).padStart(2, '0')} 处校园地景`);
 }
 
-function scheduleTourStep() {
+function scheduleTourStep(order) {
   if (state.tourTimer) window.clearTimeout(state.tourTimer);
   state.tourTimer = window.setTimeout(() => {
     if (!state.tourActive) return;
     state.tourIndex += 1;
-    if (state.tourIndex >= TOUR_ORDER.length) {
+    if (state.tourIndex >= order.length) {
       stopTour(false);
       showToast('导览结束 · 可自由漫游');
       return;
     }
-    openSpot(TOUR_ORDER[state.tourIndex], { fromTour: true, duration: reducedMotion ? 0 : 2100 });
-    scheduleTourStep();
+    openSpot(order[state.tourIndex], { fromTour: true, duration: reducedMotion ? 0 : 2100 });
+    scheduleTourStep(order);
   }, reducedMotion ? 3600 : 6800);
 }
 
@@ -1860,38 +2090,27 @@ function applyCampusBranding() {
   const campusEntry = ACTIVE_CAMPUS;
   const shortName = campusEntry.shortName || campusEntry.name || '校园';
   const school = campusEntry.school || '';
-  const division = campusEntry.division || '';
+  const divisionLabel = campusEntry.division || '';
   const city = campusEntry.location?.city || '';
   const cityShort = city ? `${city} · ${shortName}` : shortName;
   const yearRange = campusYearRange(campusEntry);
-  // 「本图志仅绘制…」的说明：只绘制当前学段校区，未绘制的兄弟校区点名（如初中部）。
-  const drawnScope = division ? `${division}（${campusEntry.name}）` : campusEntry.name;
-  const unbuiltSiblings = CAMPUS_LIST.filter(
-    (item) =>
-      item.id !== campusEntry.id &&
-      item.status !== 'active' &&
-      item.note?.includes('未绘制')
-  ).map((item) => campusDisplayName(item));
-  const campusScope =
-    `本图志仅绘制${drawnScope}` +
-    (unbuiltSiblings.length ? `；${unbuiltSiblings.join('、')}尚未绘制` : '') +
-    '。';
+  const campusScope = '府城初、高中部共用一张地图。初中部校门、教学楼与田径场依据公开地图及影像估绘。';
   const slots = {
     fullName: [school, campusEntry.name].filter(Boolean).join(' · '),
     loadingYears: `三维校园图志 / ${yearRange}`,
     schoolEnShortEn: [campusEntry.schoolEn || school, campusEntry.shortEn].filter(Boolean).join(' · '),
     loadingTitle: `${escapeHtml(school || shortName)}<span>校园图志</span>`,
     brandName: `${school || shortName}校园图志`,
-    brandSub: `${school} · ${campusEntry.name}${division ? `（${division}）` : ''} / A CAMPUS ATLAS`,
+    brandSub: `${school} · ${campusEntry.name}${divisionLabel ? `（${divisionLabel}）` : ''} / A CAMPUS ATLAS`,
     shortName,
     introLead: `把一座校园，读成一张可以行走的图。以建筑为线索，在体量与光影之间，重访${
-      division ? `${school}${division}` : campusEntry.name
+      campusEntry.name
     }的日常。`,
     yearRange,
     cityShortName: cityShort,
     canvasLabel: `${school}${campusEntry.name}交互三维模型。可拖动旋转、滚轮缩放，点击建筑查看图志。`,
     aboutLead: `这不是一张测绘地图，而是一份以建筑为线索的校园阅读。拖动、靠近、点击，在体量与光影之间，重访${
-      division ? `${school}${division}` : campusEntry.name
+      campusEntry.name
     }的日常。`,
     campusScope,
     fullEn: [campusEntry.schoolEn, campusEntry.en].filter(Boolean).join(' · ')
@@ -1908,7 +2127,7 @@ function applyCampusBranding() {
   if (metaDescription) {
     metaDescription.setAttribute(
       'content',
-      `${school}校园图志 · ${campusEntry.name}${division ? `（${division}）` : ''}交互三维校园（非官方、非测绘）。${campusEntry.summary || ''}`
+      `${school}校园图志 · ${campusEntry.name}${divisionLabel ? `（${divisionLabel}）` : ''}交互三维校园（非官方、非测绘）。${campusEntry.summary || ''}`
     );
   }
   document.title = `${school}校园图志 · ${campusEntry.name}三维校园`;
@@ -2047,6 +2266,7 @@ function switchCampus(nextId) {
       envSelective: params.get('envsel') !== 'off',
       detailMaps: params.get('detail') !== 'off'
     });
+    applyDivision();
     // 旧天气层已随旧校区 dispose；新校区重建后恢复当前天气再校准时刻。
     weather = createWeatherLayer();
     applyWeather(state.weatherId, { silent: true });
@@ -2073,8 +2293,8 @@ function switchCampus(nextId) {
 /* ------------------------------------------------------------------ */
 
 function flyTo(view, duration = 1600) {
-  const targetPos = new THREE.Vector3(...(view.position || view.camera.position));
-  const targetLook = new THREE.Vector3(...(view.target || view.camera.target));
+  const targetPos = new Vector3(...(view.position || view.camera.position));
+  const targetLook = new Vector3(...(view.target || view.camera.target));
   const fov = view.fov || (view.camera && view.camera.fov) || camera.fov;
   if (duration <= 0 || reducedMotion) {
     camera.position.copy(targetPos);
@@ -2106,7 +2326,7 @@ function updateCameraTween(now) {
     Math.min(12, cameraTween.fromPos.distanceTo(cameraTween.toPos) * 0.075);
   camera.position.y += lift;
   controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, eased);
-  camera.fov = THREE.MathUtils.lerp(cameraTween.fromFov, cameraTween.toFov, eased);
+  camera.fov = MathUtils.lerp(cameraTween.fromFov, cameraTween.toFov, eased);
   camera.updateProjectionMatrix();
   if (t === 1) cameraTween = null;
 }
@@ -2131,7 +2351,8 @@ function pickSpot(clientX, clientY) {
   raycaster.setFromCamera(pointerNdc, camera);
   const hits = raycaster.intersectObjects(campus.pickables, false);
   for (const hit of hits) {
-    if (hit.object.userData.spot) return hit.object.userData.spot;
+    const id = hit.object.userData.spot;
+    if (id && spotInDivision(id) && visibleInScene(hit.object)) return id;
   }
   return null;
 }
@@ -2159,7 +2380,7 @@ function handleCanvasClick(clientX, clientY) {
   const spot = pickSpot(clientX, clientY);
   if (spot) {
     stopTour();
-    openSpot(spot, { source: 'scene' });
+    openSpot(spot, { });
     return;
   }
   // Clicking empty space dismisses an open card without changing the view.
@@ -2461,6 +2682,7 @@ function finishRecording({ autoDownload = true } = {}) {
 }
 
 function startFilm(options = {}) {
+  if (division === 'junior' || workspaceMode || state.coverOpen) return false;
   if (state.studentFollow) exitStudentView();
   exitLookMode();
   if (!campus) return false;
@@ -2531,10 +2753,10 @@ function toggleFilmRecording() {
 function maybeAutoStartFilm() {
   const wantsRecord = params.get('record') === '1' || params.get('record') === 'true';
   const wantsFilm = wantsRecord || params.get('film') === '1' || params.get('film') === 'true';
-  if (!wantsFilm) return;
+  if (!wantsFilm || division === 'junior' || state.coverOpen || params.get('game') === '1' || params.get('editor') === '1') return;
   const delay = reducedMotion ? 700 : 1400;
   window.setTimeout(() => {
-    if (!campus || film?.isPlaying?.()) return;
+    if (!campus || workspaceMode || state.coverOpen || film?.isPlaying?.()) return;
     if (!film) film = createFilmLayer();
     startFilm({ record: wantsRecord });
   }, delay);
@@ -2548,7 +2770,7 @@ function updateMarkers() {
   if (!campus || !markerEntries.length || !viewW || !viewH) return;
   const width = viewW;
   const height = viewH;
-  const cameraDir = camera.getWorldDirection(new THREE.Vector3());
+  const cameraDir = camera.getWorldDirection(new Vector3());
   const visible = [];
 
   for (const entry of markerEntries) {
@@ -2563,7 +2785,7 @@ function updateMarkers() {
     }
 
     const world = entry.anchor;
-    const toPoint = new THREE.Vector3().subVectors(world, camera.position);
+    const toPoint = new Vector3().subVectors(world, camera.position);
     const inFront = toPoint.dot(cameraDir) > 0;
     const projected = world.clone().project(camera);
     const x = (projected.x * 0.5 + 0.5) * width;
@@ -2628,194 +2850,35 @@ function resizeMap() {
   if (planDialog?.open) drawPlanMap();
 }
 
-function mapTransform(width, height) {
-  const pad = 12;
-  const w = SITE.bounds.xMax - SITE.bounds.xMin;
-  const h = SITE.bounds.zMax - SITE.bounds.zMin;
-  const s = Math.min((width - pad * 2) / w, (height - pad * 2) / h);
-  const cx = (SITE.bounds.xMin + SITE.bounds.xMax) / 2;
-  const cz = (SITE.bounds.zMin + SITE.bounds.zMax) / 2;
-  return {
-    s,
-    px: (x) => width / 2 + (x - cx) * s,
-    py: (z) => height / 2 + (z - cz) * s,
-    xz: (x, y) => [cx + (x - width / 2) / s, cz + (y - height / 2) / s]
-  };
+function drawMap(canvas = minimap, width = mapW, height = mapH, dpr = mapDpr, expanded = false) {
+  if (!campus) return;
+  drawCampusMap(canvas, {
+    width, height, dpr, expanded, scope: expanded ? planScope : division,
+    site: SITE, landmarks: LANDMARKS, activeId: state.activeId, camera, controls, planColors, juniorPlanColors
+  });
 }
 
-function drawMap(canvas = minimap, width = mapW, height = mapH, dpr = mapDpr, expanded = false) {
-  if (!width || !height || !campus) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const css = getComputedStyle(document.body);
-  const ink = css.getPropertyValue('--ink').trim() || '#18261f';
-  const accent = css.getPropertyValue('--accent').trim() || '#b34c31';
-  const paper = css.getPropertyValue('--paper').trim() || '#f2e9da';
-  const t = mapTransform(width, height);
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = alphaColor(paper, 0.18);
-  ctx.fillRect(0, 0, width, height);
-
-  const grid = expanded ? 30 : 18;
-  ctx.strokeStyle = alphaColor(ink, 0.06);
-  ctx.lineWidth = 0.5;
-  for (let x = 0; x < width; x += grid) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-    ctx.stroke();
-  }
-  for (let y = 0; y < height; y += grid) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-    ctx.stroke();
-  }
-
-  // campus outline
-  const outline = SITE.campusOutline;
-  ctx.beginPath();
-  outline.forEach(([x, z], i) => {
-    if (i === 0) ctx.moveTo(t.px(x), t.py(z));
-    else ctx.lineTo(t.px(x), t.py(z));
-  });
-  ctx.closePath();
-  ctx.fillStyle = alphaColor('#738d65', 0.16);
-  ctx.fill();
-  ctx.strokeStyle = alphaColor(ink, 0.34);
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-
-  // roads
-  ctx.strokeStyle = alphaColor(paper, 0.86);
-  for (const road of SITE.roads) {
-    if (!road.pts || road.pts.length < 2) continue;
-    ctx.lineWidth = road.class === 'service' ? 0.8 : 1.4;
-    ctx.beginPath();
-    road.pts.forEach(([x, z], i) => {
-      if (i === 0) ctx.moveTo(t.px(x), t.py(z));
-      else ctx.lineTo(t.px(x), t.py(z));
-    });
-    ctx.stroke();
-  }
-
-  // track
-  ctx.save();
-  ctx.translate(t.px(SITE.track.center[0]), t.py(SITE.track.center[1]));
-  ctx.rotate(degToRad(SITE.track.angle));
-  ctx.strokeStyle = alphaColor('#9d5a43', 0.82);
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, (SITE.track.size[1] / 2) * t.s, (SITE.track.size[0] / 2) * t.s, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = alphaColor(ink, 0.18);
-  ctx.lineWidth = 0.6;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, (SITE.track.size[1] / 2 - 2) * t.s, (SITE.track.size[0] / 2 - 2) * t.s, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // courts
-  for (const court of SITE.courts) {
-    ctx.save();
-    ctx.translate(t.px(court.center[0]), t.py(court.center[1]));
-    ctx.rotate(degToRad(court.angle));
-    ctx.fillStyle = alphaColor(court.kind === 'volleyball' ? '#769064' : '#64838a', 0.6);
-    ctx.fillRect(-court.size[0] * t.s / 2, -court.size[1] * t.s / 2, court.size[0] * t.s, court.size[1] * t.s);
-    ctx.restore();
-  }
-
-  // 连廊走向与各栋地标并列，艺术楼用虚线标出估绘边界。
-  for (const building of SITE.buildings) {
-    const spot = LANDMARKS.find((item) => item.name === building.name);
-    const active = spot?.id === state.activeId;
-    const color = planColors[spot?.id];
-    ctx.beginPath();
-    building.poly.forEach(([x, z], i) => {
-      if (i === 0) ctx.moveTo(t.px(x), t.py(z));
-      else ctx.lineTo(t.px(x), t.py(z));
-    });
-    ctx.closePath();
-    const historic = ['凤栖堂', '衍林堂'].includes(building.name);
-    ctx.fillStyle = active ? accent : color ? alphaColor(color, 0.52)
-      : historic ? alphaColor('#9d5b43', 0.5) : alphaColor(ink, 0.26);
-    ctx.strokeStyle = active ? accent : color || alphaColor(ink, 0.32);
-    ctx.lineWidth = active || color ? 1.05 : 0.5;
-    if (building.source === 'imagery') ctx.setLineDash(expanded ? [4, 3] : [2, 2]);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  // gates
-  for (const gate of [SITE.northGate, SITE.southGate]) {
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(t.px(gate.p[0]), t.py(gate.p[1]), 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // active point
-  const active = LANDMARKS.find((spot) => spot.id === state.activeId);
-  if (active) {
-    const x = t.px(active.map[0]);
-    const y = t.py(active.map[1]);
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(x, y, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = alphaColor(accent, 0.5);
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.arc(x, y, 6.5, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // view cone from current target toward the camera
-  const tx = clamp(controls.target.x, SITE.bounds.xMin + 5, SITE.bounds.xMax - 5);
-  const tz = clamp(controls.target.z, SITE.bounds.zMin + 5, SITE.bounds.zMax - 5);
-  const angle = Math.atan2(camera.position.x - tx, camera.position.z - tz);
-  const px = t.px(tx);
-  const py = t.py(tz);
-  ctx.fillStyle = alphaColor(accent, 0.1);
-  ctx.beginPath();
-  ctx.moveTo(px, py);
-  ctx.arc(px, py, 25, angle - Math.PI / 2 - 0.44, angle - Math.PI / 2 + 0.44);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = alphaColor(accent, 0.75);
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(px, py);
-  ctx.lineTo(px + Math.sin(angle) * 15, py + Math.cos(angle) * 15);
-  ctx.stroke();
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.arc(px, py, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (expanded) {
-    ctx.font = '10px "DM Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const spot of LANDMARKS) {
-      const color = planColors[spot.id];
-      if (!color) continue;
-      const x = t.px(spot.map[0]);
-      const y = t.py(spot.map[1]);
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(x, y, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fffdf6';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = '#fff';
-      ctx.fillText(spot.index, x, y + 0.4);
-    }
-  }
+function setPlanScope(scope) {
+  planScope = scope;
+  const senior = scope === 'senior';
+  const both = scope === 'both';
+  $('#planBoth').setAttribute('aria-pressed', String(both));
+  $('#planSenior').setAttribute('aria-pressed', String(senior));
+  $('#planJuniorMap').setAttribute('aria-pressed', String(scope === 'junior'));
+  $('#planOverview').hidden = !both;
+  planLandmarks.hidden = both;
+  renderPlanLandmarks(senior ? planColors : juniorPlanColors);
+  $('#planDistrictLinks').hidden = senior;
+  $('#planNote').textContent = senior
+    ? '底图 © OpenStreetMap contributors。艺术楼为影像估绘轮廓。'
+    : both ? '虚线示意 2021 年考点图所示的联系。实际位置与当前通行情况待核。底图 © OpenStreetMap contributors。'
+      : '底图 © OpenStreetMap contributors。初中部建筑与场地为影像估绘。';
+  planMap.setAttribute('aria-label', {
+    both: '北向校园总平面。虚线为历史考点图示意。',
+    senior: '高中部总平面，点选建筑可查看图志',
+    junior: '初中部总平面，点选校门、教学楼或田径场可查看图志'
+  }[scope]);
+  drawPlanMap();
 }
 
 function drawPlanMap() {
@@ -2826,12 +2889,9 @@ function drawPlanMap() {
   drawMap(planMap, width, height, dpr, true);
 }
 
-function openPlan() {
-  if (!planDialog || planDialog.open) return;
-  closePhotoViewer();
-  stopTour();
+function renderPlanLandmarks(colors) {
   planLandmarks.replaceChildren();
-  for (const [id, color] of Object.entries(planColors)) {
+  for (const [id, color] of Object.entries(colors)) {
     const spot = LANDMARKS.find((item) => item.id === id);
     if (!spot) continue;
     const button = document.createElement('button');
@@ -2845,15 +2905,22 @@ function openPlan() {
     button.addEventListener('click', () => openFromMap(id));
     planLandmarks.append(button);
   }
+}
+
+function openPlan() {
+  if (!planDialog || planDialog.open) return;
+  closePhotoViewer();
+  stopTour();
   state.modalOpen = true;
   setModalCursor(true);
   planDialog.showModal();
-  drawPlanMap();
+  setPlanScope(division);
 }
 
 function openFromMap(id) {
   if (planDialog?.open) planDialog.close();
-  openSpot(id, { source: 'map' });
+  if (!spotInDivision(id)) showDivision(isJuniorSpot(id) ? 'junior' : 'senior', { moveCamera: false });
+  openSpot(id, { });
 }
 
 function mapSpotAt(event) {
@@ -2861,7 +2928,7 @@ function mapSpotAt(event) {
   if (!rect.width || !rect.height) return null;
   const x = event.clientX - rect.left;
   const y = event.clientY - rect.top;
-  const t = mapTransform(rect.width, rect.height);
+  const t = mapTransform(rect.width, rect.height, SITE.bounds);
   const expanded = event.currentTarget === planMap;
   let closest = null;
   let distance = 12;
@@ -2883,419 +2950,51 @@ function mapSpotAt(event) {
 
   const [wx, wz] = t.xz(x, y);
   for (const building of SITE.buildings) {
-    if (!building.name) continue;
-    let inside = false;
-    for (let i = 1; i < building.poly.length; i += 1) {
-      const [x1, z1] = building.poly[i - 1];
-      const [x2, z2] = building.poly[i];
-      if ((z1 > wz) !== (z2 > wz) && wx < x1 + (x2 - x1) * (wz - z1) / (z2 - z1)) inside = !inside;
-    }
-    if (!inside) continue;
-    const spot = LANDMARKS.find((item) => item.name === building.name);
+    const id = BUILDINGS_BY_ID.get(`senior:${building.id}`)?.landmarkId;
+    if (!id || !containsPoint(building.poly, wx, wz)) continue;
+    const spot = LANDMARKS.find((item) => item.id === id);
     if (spot) return spot;
   }
   return closest;
 }
 
 function handleMapClick(event) {
+  const isPlan = event.currentTarget === planMap;
+  const scope = isPlan ? planScope : division;
+  if (scope !== 'senior') {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const bounds = scope === 'both' ? FUCHENG_BOUNDS : JUNIOR_BOUNDS;
+    const transform = mapTransform(rect.width, rect.height, bounds);
+    const px = event.clientX - rect.left;
+    const py = event.clientY - rect.top;
+    if (scope === 'junior') {
+      const pin = LANDMARKS.find((spot) => juniorPlanColors[spot.id] &&
+        Math.hypot(transform.px(spot.map[0]) - px, transform.py(spot.map[1]) - py) <= (isPlan ? 12 : 7));
+      if (pin) {
+        openFromMap(pin.id);
+        return;
+      }
+    }
+    const [x, z] = transform.xz(px, py);
+    if (containsPoint(JUNIOR_SITE.outline, x, z)) openFromMap('junior');
+    else if (scope === 'both' && containsPoint(SITE.campusOutline, x, z)) {
+      if (isPlan) setPlanScope('senior');
+      else showDivision('senior');
+    }
+    return;
+  }
   const spot = mapSpotAt(event);
   if (spot) openFromMap(spot.id);
 }
 
 function handleMapHover(event) {
+  if (division !== 'senior') return;
   if (hasCustomCursor) cursorEl.classList.toggle('is-hover', Boolean(mapSpotAt(event)));
-}
-
-function degToRad(value) {
-  return (value * Math.PI) / 180;
-}
-
-function roundedRect(ctx, x, y, w, h, r) {
-  const rr = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
-}
-
-function alphaColor(hex, alpha) {
-  const color = new THREE.Color(hex);
-  return `rgba(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)}, ${alpha})`;
 }
 
 /* ------------------------------------------------------------------ */
 /*  Informational diagrams                                             */
 /* ------------------------------------------------------------------ */
-
-function diagramSVG(type, spot) {
-  const frame = `
-    <g class="dwg-soft">
-      <path d="M0 112H360M18 126H342M18 118V134M342 118V134"/>
-      <path d="M28 0V98M345 0V98"/>
-    </g>
-  `;
-  const label = (x, y, text, anchor = 'start') =>
-    `<text x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`;
-
-  if (type === 'gate') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M54 112V64M104 112V72M256 112V72M306 112V64"/>
-        <path d="M46 64C74 58 92 41 138 41H222C268 41 286 58 314 64"/>
-        <path d="M40 70C70 63 88 47 133 47H227C272 47 290 64 320 70"/>
-        <path d="M90 64C110 59 126 47 162 47H198C234 47 250 59 270 64"/>
-        <path d="M86 52C106 46 122 34 158 34H202C238 34 254 46 274 52"/>
-        <path d="M146 73H214V87H146Z"/>
-        <path d="M172 87V112M188 87V112"/>
-        <path d="M155 98H205"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M154 73V87M206 73V87M154 78H206"/>
-        <path d="M54 104H104M256 104H306M104 104V112M256 104V112"/>
-        <path d="M40 123H320" stroke-dasharray="2 3"/>
-      </g>
-      <g class="dwg-accent">
-        <circle cx="180" cy="57" r="2" fill="currentColor" stroke="none"/>
-      </g>
-      ${label(20, 126, 'ELEVATION / 牌楼式校门')}
-      ${label(340, 126, '四柱三间', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'footprint') {
-    const building = SITE.buildings.find((item) => item.name === spot?.name);
-    if (building) {
-      const xs = building.poly.map(([x]) => x);
-      const zs = building.poly.map(([, z]) => z);
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-      const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
-      const scale = Math.min(250 / (Math.max(...xs) - Math.min(...xs)), 85 / (Math.max(...zs) - Math.min(...zs)));
-      const points = building.poly.map(([x, z]) => `${(180 + (x - cx) * scale).toFixed(1)},${(63 + (z - cz) * scale).toFixed(1)}`).join(' ');
-      return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-        ${frame}
-        <polygon class="dwg-line" points="${points}" ${building.source === 'imagery' ? 'stroke-dasharray="3 2"' : ''}/>
-        <path class="dwg-soft" d="M305 60V36l-4 7m4-7 4 7"/>
-        ${label(305, 31, 'N', 'middle')}
-        ${label(20, 126, 'PLAN / ' + spot.name)}
-        ${label(340, 126, building.source === 'imagery' ? '影像估绘' : 'OPENSTREETMAP', 'end')}
-      </svg>`;
-    }
-  }
-
-  if (type === 'teaching') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M39 108h282M51 108V61H309v47M45 61l13-13h33l9 8 17-8h30m66 0h30l17 8 9-8h33l13 13"/>
-        <path d="M140 61l13-20h54l13 20zM141 61v47m78-47v47M51 96h258M51 73h258m-258 11h258"/>
-        <path d="M152 108V93l8-8h40l8 8v15m-56-15h56M163 93v15m34-15v15M136 82V66a3 3 0 0 1 6 0v16m76 0V66a3 3 0 0 1 6 0v16"/>
-      </g>
-      <path class="dwg-accent" d="M48 115h264" stroke-dasharray="3 2"/>
-      ${label(20, 126, 'ELEVATION / 主教学楼')}
-      ${label(340, 126, '五段屋面 · 三间门廊', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'main') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M38 112H322"/>
-        <path d="M48 109V66M312 109V66M48 99H312"/>
-        <path d="M54 66L78 48H282L306 66"/>
-        <path d="M62 64L90 52H270L296 64"/>
-        <path d="M48 78H312M48 90H312"/>
-        <path d="M132 112V74H228V112"/>
-        <path d="M142 74V64M158 74V64M202 74V64M218 74V64"/>
-        <path d="M136 68H224"/>
-        <path d="M136 112V109M224 112V109"/>
-        <path d="M162 112V83H198V112M180 83V112"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M54 58H306M54 52H306M54 72H306"/>
-        <path d="M70 79V89M94 79V89M118 79V89M242 79V89M266 79V89M290 79V89"/>
-        <path d="M48 118H312M48 123V126M312 123V126"/>
-      </g>
-      <g class="dwg-accent">
-        <path d="M48 118H312" stroke-dasharray="3 3"/>
-        <circle cx="180" cy="43" r="1.7" fill="currentColor" stroke="none"/>
-      </g>
-      ${label(20, 126, 'CENTRAL AXIS / 中央教学大楼')}
-      ${label(340, 126, '坡屋面 · 三面围合', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'fengqi') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M60 112V72M108 112V79M144 112V79M180 112V79M216 112V79M252 112V79M300 112V72"/>
-        <path d="M46 72C77 67 99 45 142 43H218C261 43 283 65 314 72"/>
-        <path d="M40 79C74 72 96 51 139 49H221C264 49 286 70 320 79"/>
-        <path d="M96 79C124 71 142 60 176 60H184C218 60 236 71 264 79"/>
-        <path d="M96 69H264V60H96Z"/>
-        <path d="M84 91H276M84 98H276"/>
-        <path d="M118 98V112M144 98V112M180 98V112M216 98V112M242 98V112"/>
-        <path d="M167 98V84H193V98"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M60 115C112 105 248 105 300 115"/>
-        <path d="M38 88H322M38 83V93M322 83V93"/>
-        <path d="M88 82V92M116 82V92M144 82V92M180 82V92M216 82V92M244 82V92M272 82V92"/>
-      </g>
-      <g class="dwg-accent">
-        <path d="M180 119V122M168 121H192" stroke-width="0.8"/>
-        <circle cx="180" cy="67" r="1.8" fill="currentColor" stroke="none"/>
-      </g>
-      ${label(20, 126, 'ELEVATION / 凤栖堂')}
-      ${label(342, 126, '22.1 M / 1934', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'gongzi') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M112 26H248V50H286V94H248V118H112V94H74V50H112Z"/>
-        <path d="M112 50H144V94H112M216 50H248V94H216"/>
-        <path d="M144 66H216M144 82H216"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M94 38H266M94 106H266"/>
-        <path d="M83 50V94M277 50V94"/>
-        <path d="M124 58H138M124 72H138M124 86H138M222 58H236M222 72H236M222 86H236"/>
-        <path d="M30 72H60M300 72H330"/>
-        <path d="M180 18V24M172 21H188"/>
-      </g>
-      <g class="dwg-accent">
-        <path d="M74 112V121M286 112V121M74 118H286" stroke-dasharray="3 3"/>
-        <circle cx="180" cy="72" r="2" fill="currentColor" stroke="none"/>
-      </g>
-      ${label(20, 126, 'PLAN / 工字楼')}
-      ${label(342, 126, 'H-BLOCK', 'end')}
-      <text x="291" y="31">N</text>
-    </svg>`;
-  }
-
-  if (type === 'yanlin') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M54 112V50L78 34H282L310 50V112"/>
-        <path d="M54 67H306M54 84H306M54 100H306"/>
-        <path d="M54 50H306M66 42H294"/>
-        <path d="M88 112V67M112 112V67M136 112V67M160 112V67M200 112V67M224 112V67M248 112V67M272 112V67"/>
-        <path d="M144 112V80H216V112"/>
-        <path d="M154 80V72H206V80"/>
-        <path d="M124 112V102H236V112"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M68 59H292M68 76H292M68 92H292"/>
-        <path d="M124 120H236M124 116V124M236 116V124"/>
-        <path d="M180 124V128M170 126H190"/>
-      </g>
-      <g class="dwg-accent">
-        <path d="M152 126H208" stroke-width="0.8"/>
-        <circle cx="180" cy="62" r="1.8" fill="currentColor" stroke="none"/>
-      </g>
-      ${label(20, 126, 'ELEVATION / 衍林堂')}
-      ${label(342, 126, 'PUBLIC HALL', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'gym') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M42 112V64L70 42H290L318 64V112"/>
-        <path d="M42 64H318"/>
-        <path d="M70 76C82 62 94 56 106 56V96H70ZM254 56C266 56 278 62 290 76V96H254Z"/>
-        <path d="M106 96H254V112H106Z"/>
-        <path d="M126 112V85C126 75 134 69 144 69M234 112V85C234 75 226 69 216 69"/>
-        <path d="M152 77C152 68 160 62 170 62M208 62C218 62 226 68 226 77"/>
-        <path d="M158 112V84H202V112"/>
-        <path d="M70 92H106M254 92H290"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M70 50H290M56 58H304M56 70H304"/>
-        <path d="M92 78L70 90M268 78L290 90"/>
-        <path d="M304 112V118M56 112V118M56 115H304" stroke-dasharray="2 3"/>
-      </g>
-      <g class="dwg-accent">
-        <circle cx="180" cy="52" r="1.8" fill="currentColor" stroke="none"/>
-      </g>
-      ${label(20, 126, 'ELEVATION / 胡文虎体育馆')}
-      ${label(342, 126, 'ARCHED WINDOWS', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'tree') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M178 112C174 95 174 85 166 73C156 59 144 58 132 57M182 112C186 97 194 90 204 78C213 67 225 61 238 59M180 92C166 82 154 78 144 72M180 88C193 78 206 72 220 68"/>
-        <path d="M162 91C150 86 141 82 129 81M198 84C210 79 219 75 229 73"/>
-      </g>
-      <g class="dwg-soft">
-        <circle cx="180" cy="54" r="42" />
-        <ellipse cx="180" cy="58" rx="73" ry="38" stroke-dasharray="2 4"/>
-        <path d="M176 112H184M174 116H186"/>
-        <path d="M106 114H254M106 110V118M254 110V118"/>
-      </g>
-      <g class="dwg-line">
-        <path d="M138 64C133 55 136 45 146 39C149 29 161 24 172 29C184 20 200 24 204 36C219 38 228 50 220 60C227 69 218 81 205 80C199 90 186 92 178 84C166 91 149 84 151 73C142 72 134 70 138 64Z"/>
-        <circle cx="180" cy="57" r="1.6" fill="currentColor" stroke="none"/>
-      </g>
-      <g class="dwg-accent">
-        <path d="M106 114H254" stroke-dasharray="3 3"/>
-      </g>
-      ${label(20, 126, 'SITE / 百年榄仁树')}
-      ${label(342, 126, 'CENTENNIAL', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'water') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M38 62C76 50 92 82 128 70C164 58 174 34 212 44C250 54 254 86 294 72C312 66 322 60 326 56"/>
-        <path d="M38 80C78 69 96 99 132 88C168 77 180 52 216 62C252 72 258 103 296 90C312 85 322 78 326 74"/>
-        <path d="M154 94C160 86 174 82 184 88M154 94H184"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M32 112H328M46 114V122M316 114V122"/>
-        <path d="M64 60C78 57 88 64 94 72M250 52C264 56 270 66 268 76"/>
-        <path d="M114 96C120 104 132 108 144 106M218 92C224 100 236 103 246 100"/>
-        <path d="M180 46C174 38 166 34 158 33M182 48C190 40 200 36 210 36"/>
-      </g>
-      <g class="dwg-accent">
-        <path d="M38 70C86 58 98 90 140 78C182 66 186 42 224 52C262 62 264 92 302 80" stroke-dasharray="2 3"/>
-        <circle cx="180" cy="63" r="1.6" fill="currentColor" stroke="none"/>
-      </g>
-      ${label(20, 126, 'COURTYARD WATER / 曲水流觞')}
-      ${label(342, 126, 'STONE BRIDGE', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'sculpture') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M152 112C138 100 126 84 116 67C108 53 116 42 130 42C140 42 146 50 150 61V112"/>
-        <path d="M208 112C222 100 234 84 244 67C252 53 244 42 230 42C220 42 214 50 210 61V112"/>
-        <path d="M150 58V83M160 52V81M170 50V80M180 50V80M190 50V80M200 52V81"/>
-        <path d="M158 83C170 74 190 74 202 83"/>
-        <path d="M174 68V52C174 44 186 44 186 52V68"/>
-      </g>
-      <g class="dwg-soft">
-        <circle cx="180" cy="62" r="13" stroke-dasharray="2 3"/>
-        <path d="M142 112H218M152 116V124M208 116V124"/>
-        <path d="M120 58C116 50 120 42 128 38M240 58C244 50 240 42 232 38"/>
-      </g>
-      <g class="dwg-accent">
-        <circle cx="180" cy="61" r="2.1" fill="currentColor" stroke="none"/>
-      </g>
-      ${label(20, 126, 'SCULPTURE / 手形雕塑')}
-      ${label(342, 126, 'HANDS · STUDENT', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'garden') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M96 108H264V46H96Z"/>
-        <path d="M110 94H250V60H110Z"/>
-        <path d="M146 80V72H172V80M188 80V72H214V80"/>
-        <path d="M146 80H172M188 80H214"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M104 108V54H256V108" stroke-dasharray="2 3"/>
-        <path d="M128 54V46M160 54V46M200 54V46M232 54V46"/>
-        <path d="M86 108H274M86 104V112M274 104V112"/>
-        <circle cx="180" cy="70" r="4"/>
-      </g>
-      <g class="dwg-accent">
-        <text x="180" y="100" text-anchor="middle" font-size="11">学</text>
-        <path d="M180 52V44M174 48H186"/>
-      </g>
-      ${label(20, 126, 'COURTYARD / 学园')}
-      ${label(342, 126, '「学」字铺地', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'stone') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M76 112C66 99 71 82 89 73C96 57 117 50 135 59C149 43 176 45 185 64C204 58 220 71 217 89C233 100 225 112 208 112Z"/>
-        <path d="M97 90C111 84 120 88 126 99M147 77C158 69 173 72 180 84M183 98C193 91 204 94 208 103"/>
-        <path d="M106 112V102H170V112"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M60 118H246M60 114V122M246 114V122"/>
-        <path d="M90 106H214M96 61C88 52 84 43 88 35M207 70C218 63 226 53 225 43"/>
-      </g>
-      <g class="dwg-accent">
-        <path d="M116 78C124 74 132 76 136 82M155 96C162 92 169 93 173 99" stroke-width="0.8"/>
-        <text x="180" y="44" text-anchor="middle" font-size="7">虎踞龙盘</text>
-      </g>
-      ${label(20, 126, 'STONE / 虎踞龙盘太湖石')}
-      ${label(342, 126, '93 T · 2012', 'end')}
-    </svg>`;
-  }
-
-  if (type === 'statue') {
-    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-      ${frame}
-      <g class="dwg-line">
-        <path d="M124 112H236V104H124Z"/>
-        <path d="M160 104V83C148 77 145 64 151 54C157 44 170 40 180 43C192 45 200 54 200 65C200 76 192 82 181 85V104"/>
-        <path d="M154 104V90M176 104V90M206 104V90M124 104V92M236 104V92"/>
-        <circle cx="181" cy="35" r="10"/>
-        <path d="M171 44C175 49 187 49 191 44M176 32C178 27 184 27 186 32"/>
-      </g>
-      <g class="dwg-soft">
-        <path d="M96 112H264M96 108V116M264 108V116"/>
-        <path d="M122 54C130 46 139 43 148 43M218 54C210 46 201 43 192 43" stroke-dasharray="2 3"/>
-      </g>
-      <g class="dwg-accent">
-        <circle cx="181" cy="62" r="1.8" fill="currentColor" stroke="none"/>
-        <path d="M154 118H208" stroke-dasharray="2 3"/>
-      </g>
-      ${label(20, 126, 'STATUE / 校园雕像')}
-      ${label(342, 126, 'BRONZE · STONE', 'end')}
-    </svg>`;
-  }
-
-  // field
-  return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
-    ${frame}
-    <g class="dwg-line">
-      <ellipse cx="180" cy="70" rx="112" ry="45"/>
-      <ellipse cx="180" cy="70" rx="93" ry="33"/>
-      <path d="M80 70H280M180 37V103"/>
-      <circle cx="180" cy="70" r="17"/>
-      <path d="M112 53V87H80V53M248 53V87H280V53"/>
-      <path d="M292 70C292 90 242 104 180 104C118 104 68 90 68 70C68 50 118 36 180 36C242 36 292 50 292 70Z" stroke-dasharray="2 4"/>
-    </g>
-    <g class="dwg-soft">
-      <path d="M68 118H292M68 114V122M292 114V122"/>
-      <path d="M70 78H292M70 70H292M70 62H292"/>
-      <path d="M180 116V122M170 119H190"/>
-    </g>
-    <g class="dwg-accent">
-      <path d="M292 54V86" stroke-width="1.4"/>
-      <circle cx="180" cy="70" r="1.4" fill="currentColor" stroke="none"/>
-    </g>
-    ${label(20, 126, 'SITE PLAN / 大运动场')}
-    ${label(342, 126, 'TRACK · PITCH', 'end')}
-  </svg>`;
-}
 
 /* ------------------------------------------------------------------ */
 /*  About, toast, helpers                                              */
@@ -3359,6 +3058,7 @@ function resize() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(width, height, false);
   if (renderer) renderer.shadowMap.needsUpdate = true;
+  if (workspaceMode) workspaceMode.dirty = true;
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
   resizeMap();
@@ -3369,6 +3069,16 @@ function renderFrame(now) {
   // 封面期间冻结画面；进入图志后恢复（paused 的补间会按真实时间收尾）。
   if (state.coverOpen && !STILL) return;
   const delta = Math.min(clock ? clock.getDelta() : 0.016, 0.055);
+  if (workspaceMode) {
+    if (controls.enabled) controls.update();
+    if (workspaceMode.name === 'game') workspaceModes.game.tick();
+    if (workspaceMode.dirty) {
+      campus.updateBuildingLabels(camera);
+      renderer.render(scene, camera);
+      workspaceMode.dirty = false;
+    }
+    return;
+  }
   campus.tick(delta);
   weather?.tick?.(delta);
   campus.updateBuildingLabels(camera);
@@ -3382,9 +3092,10 @@ function renderFrame(now) {
     updateCameraTween(now);
     controls.update();
 
-    controls.target.x = clamp(controls.target.x, SITE.bounds.xMin + 5, SITE.bounds.xMax - 5);
+    const bounds = divisionBounds();
+    controls.target.x = clamp(controls.target.x, bounds.xMin + 5, bounds.xMax - 5);
     controls.target.y = clamp(controls.target.y, 0, 22);
-    controls.target.z = clamp(controls.target.z, SITE.bounds.zMin + 5, SITE.bounds.zMax - 5);
+    controls.target.z = clamp(controls.target.z, bounds.zMin + 5, bounds.zMax - 5);
   }
 
   updateMarkers();

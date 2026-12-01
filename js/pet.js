@@ -1301,6 +1301,7 @@ export function createPet({ camera, renderer, scene, reducedMotion = false, stil
     toggleSleep,
     setVisible,
     setSuppressed,
+    isSuppressed: () => suppressed,
     reset,
     dispose,
     getAnchor,

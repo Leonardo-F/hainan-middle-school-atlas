@@ -84,12 +84,20 @@ if (html.includes('css/style.css') || html.includes('js/main.js')) {
 if (css.includes('</style')) throw new Error('CSS contains a closing style tag.');
 if (js.includes('</script')) throw new Error('JS contains a closing script tag.');
 
+// Distribute the OFL notices with the embedded font files.
+const fontNotices = (await Promise.all(['bodonimoda', 'dmmono', 'instrumentsans']
+  .map((font) => read(`assets/fonts/${font}-OFL.txt`)))).join('\n');
+const notices = `<!-- Embedded font licenses\n${fontNotices.replaceAll('-->', '-- >')}\n-->\n`;
 const styleTag = `<style id="fucheng-styles">\n${css}\n</style>`;
 const scriptTag = `<script id="fucheng-app">\n${js}\n</script>`;
-html = html.replace('</head>', () => `  <!-- Self-contained atlas build: fonts, CSS and application code are inlined. -->\n  ${styleTag}\n</head>`);
+html = html.replace('</head>', () => `  <!-- Self-contained atlas build: fonts, CSS and application code are inlined. -->\n  ${notices}${styleTag}\n</head>`);
 html = html.replace('</body>', () => `  ${scriptTag}\n</body>`);
 
 const outPath = resolve('hainan-middle-school.html');
-await writeFile(outPath, html, 'utf8');
+if (process.argv.includes('--check')) {
+  if (await read('hainan-middle-school.html') !== html) throw new Error('Offline HTML is stale. Run npm run build.');
+} else {
+  await writeFile(outPath, html, 'utf8');
+}
 const size = (await stat(outPath)).size;
-console.log(`Wrote ${path.relative(process.cwd(), outPath)} (${(size / 1024).toFixed(0)} kB, ${fontNames.length} fonts, ${photoNames.length} photos inlined)`);
+console.log(`${process.argv.includes('--check') ? 'Verified' : 'Wrote'} ${path.relative(process.cwd(), outPath)} (${(size / 1024).toFixed(0)} kB, ${fontNames.length} fonts, ${photoNames.length} photos inlined)`);

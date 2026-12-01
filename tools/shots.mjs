@@ -39,5 +39,16 @@ export const SHOTS = [
     tolerance: 0.05
   },
   { name: 'snow', viewport: [1440, 900], query: 'hour=10&weather=snow' },
-  { name: 'mobile', viewport: [390, 844], query: 'hour=16', tolerance: 0.008 }
+  { name: 'mobile', viewport: [390, 844], query: 'hour=16', tolerance: 0.008 },
+  { name: 'junior-overview', viewport: [1160, 792], query: 'part=junior&hour=13' },
+  { name: 'junior-gate', viewport: [1160, 792], query: 'part=junior&spot=junior-gate&hour=13' },
+  { name: 'junior-teaching', viewport: [1160, 792], query: 'part=junior&spot=junior-teaching&hour=13' },
+  { name: 'junior-field', viewport: [1160, 792], query: 'part=junior&spot=junior-field&hour=13' },
+  { name: 'campus-relationship', viewport: [1160, 792], query: 'part=both&view=top&hour=13' },
+  { name: 'both-divisions', viewport: [1160, 792], query: 'part=both&hour=13' },
+  { name: 'editor', viewport: [1160, 792], query: 'editor=1&hour=13' },
+  { name: 'postcard', viewport: [1160, 792], query: 'game=1&hour=13' },
+  { name: 'junior-mobile-portrait', viewport: [390, 844], query: 'part=junior&spot=junior-teaching&hour=13' },
+  { name: 'game-mobile-landscape', viewport: [844, 390], touch: true, query: 'game=1&hour=13' }
+
 ];
