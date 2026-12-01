@@ -6,10 +6,14 @@
   <meta name="theme-color" content="#eee5d6">
   <meta name="description" content="海南中学校园图志 · 府城校区交互三维校园（非官方、非测绘）。依据 OpenStreetMap 轮廓与公开影像写意重建：校门、凤栖堂、衍林堂、教学楼、科学馆、体育馆与运动场，支持自由漫游、地标导览、实景照片与日照变化。">
   <title>海南中学校园图志 · 府城校区三维校园</title>
+
+
+
+  <link rel="icon" type="image/png" href="assets/brand/hainan-middle-school-emblem.png">
+
   <link rel="preload" href="assets/fonts/instrument-sans-normal-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/dm-mono-normal-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/bodoni-moda-normal-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="icon" type="image/png" href="assets/brand/hainan-middle-school-emblem.png">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-night="false">
@@ -225,6 +229,7 @@
           <div class="atmosphere" aria-hidden="true"></div>
           <div class="grain" aria-hidden="true"></div>
           <div class="markers" id="markers" aria-label="三维地标"></div>
+          <div class="postcard-frame" id="postcardFrame" hidden aria-hidden="true"><i></i><i></i></div>
         </div>
 
         <div class="stage-title">
@@ -232,8 +237,112 @@
           <div class="stage-title__text">
             <p class="stage-title__cn" id="sceneTitle">府城校园</p>
             <p class="stage-title__en mono"><span id="sceneEn">FUCHENG CAMPUS</span> <i aria-hidden="true">/</i> <span id="sceneKind">自由探索</span></p>
+            <div class="stage-navigation">
+            <div class="division-picker" role="group" aria-label="选择三维浏览范围">
+              <button type="button" data-division="senior" aria-pressed="true">高中部</button>
+              <button type="button" data-division="junior" aria-pressed="false">初中部</button>
+              <button type="button" data-division="both" aria-pressed="false">两区总览</button>
+            </div>
+            <div class="division-picker stage-tools" role="group" aria-label="图志活动">
+              <button type="button" id="gameButton">取景簿</button>
+              <button type="button" id="editorButton">编辑校园</button>
+            </div>
+            </div>
           </div>
         </div>
+
+        <aside id="editorPanel" class="campus-mode" aria-labelledby="editorTitle" hidden>
+          <header>
+            <h2 id="editorTitle">校园数据编辑器</h2>
+            <button type="button" id="editorExit">返回图志</button>
+          </header>
+          <p>修改会显示在预览中。导出 JSON 补丁可供维护者审核。</p>
+          <label>选择楼栋 <select id="buildingPicker"></select></label>
+          <p class="campus-mode__meta"><code id="buildingId"></code><span id="buildingEvidence"></span><span id="buildingArea"></span></p>
+          <form id="buildingForm">
+            <label>楼栋名称 <input name="name" maxlength="80" required></label>
+            <div class="editor-numbers" id="buildingNumbers"></div>
+            <label>地景简述 <textarea name="landmarkSummary" maxlength="240" rows="2"></textarea></label>
+            <label>证据说明 <textarea name="evidenceNote" maxlength="500" rows="2"></textarea></label>
+            <label>证据链接 <input name="evidenceUrl" type="url" maxlength="500"></label>
+          </form>
+          <div class="campus-mode__actions">
+            <button type="button" id="editorFocus">定位楼栋</button>
+            <button type="button" id="editorUndo">撤销</button>
+            <button type="button" id="editorRedo">重做</button>
+            <button type="button" id="editorReset">恢复默认</button>
+          </div>
+          <p class="campus-mode__status" id="editorStatus" role="status"></p>
+          <ul id="editorWarnings" class="editor-warnings"></ul>
+          <div class="campus-mode__actions">
+            <button type="button" class="campus-mode__primary" id="editorExport">导出补丁</button>
+            <label class="campus-mode__import">导入补丁 <input id="editorImport" type="file" accept=".json,application/json"></label>
+          </div>
+        </aside>
+
+        <aside id="postcardPanel" class="campus-mode" aria-labelledby="postcardTitle" hidden>
+          <header>
+            <h2 id="postcardTitle">府城取景簿</h2>
+            <button type="button" id="postcardExit">返回图志</button>
+          </header>
+          <div class="campus-mode__progress">
+            <span id="postcardProgress"></span>
+            <button type="button" id="postcardPause" hidden>暂停</button>
+          </div>
+          <section data-postcard-phase="intro">
+            <h3 tabindex="-1">带三张照片回家</h3>
+            <p>从校园图上找取景地点。到了以后，把两个观察标记收入镜头，再拍下属于你的照片。三处可任意排序。</p>
+            <div class="campus-mode__actions">
+              <button type="button" class="campus-mode__primary" id="postcardBegin">选一页开始</button>
+              <button type="button" id="postcardShowAlbum">打开相册</button>
+            </div>
+          </section>
+          <section data-postcard-phase="tasks" hidden>
+            <h3 tabindex="-1">选一处取景</h3>
+            <div class="postcard-choices" id="postcardTasks"></div>
+          </section>
+          <section data-postcard-phase="map" hidden>
+            <h3 tabindex="-1">在地图上找一找</h3>
+            <p id="postcardHint"></p>
+            <svg id="postcardMap" viewBox="0 0 400 246" role="img" aria-label="北向府城校园取景地图。下方按钮与图上编号对应。"></svg>
+            <div class="postcard-choices" id="postcardChoices"></div>
+            <p class="campus-mode__status" id="postcardFeedback" role="status"></p>
+            <button type="button" id="postcardBackTasks">换一页</button>
+          </section>
+          <section data-postcard-phase="compose" hidden>
+            <h3 tabindex="-1" id="postcardSubject"></h3>
+            <p id="postcardComposition"></p>
+            <p id="postcardClue" class="campus-mode__meta"></p>
+            <p>拖动环看，滚轮或捏合调整距离。</p>
+            <label>光线 <select id="postcardLight"><option value="">沿用图志</option><option value="10">上午</option><option value="17.4">斜阳</option><option value="19.6">夜色</option></select></label>
+            <p class="campus-mode__status" id="postcardFrameStatus" role="status"></p>
+            <div class="campus-mode__actions">
+              <button type="button" class="campus-mode__primary" id="postcardCapture" disabled>拍照</button>
+              <button type="button" id="postcardResetFrame">重新对准</button>
+              <button type="button" id="postcardBackMap">回到地图</button>
+            </div>
+          </section>
+          <section data-postcard-phase="paused" hidden>
+            <h3 tabindex="-1">取景已暂停</h3>
+            <p>照片和当前机位已保留。</p>
+            <button type="button" class="campus-mode__primary" id="postcardResume">继续取景</button>
+          </section>
+          <section data-postcard-phase="album" hidden>
+            <h3 id="postcardResultTitle" tabindex="-1">我的取景簿</h3>
+            <p class="campus-mode__status" id="postcardSaveStatus" role="status"></p>
+            <div class="postcard-album" id="postcardAlbum"></div>
+            <div class="campus-mode__actions">
+              <button type="button" class="campus-mode__primary" id="postcardAnother">继续取景</button>
+              <button type="button" id="postcardRestart">重新开始</button>
+            </div>
+            <div id="postcardResetConfirm" hidden>
+              <p>清空此浏览器保存的照片，重新开始一册？</p>
+              <button type="button" id="postcardKeep">保留</button>
+              <button type="button" id="postcardClear">清空相册</button>
+            </div>
+          </section>
+          <small>自拟探索活动。相册为三维图志取景。底图 © OpenStreetMap contributors。</small>
+        </aside>
 
         <div class="stage-meta" aria-live="polite">
           <span class="climate mono">
@@ -507,7 +616,7 @@
           <h3 class="mono">文献线索 / SOURCES</h3>
           <ul id="sourceList"></ul>
         </section>
-        <p class="about-dialog__disclaimer"><span data-campus-slot="campusScope">本图志仅绘制高中部（府城校区）；初中部校区尚未绘制。</span><br>本页面为非官方数字文化项目，不用于测绘、导航或校园空间决策。建筑轮廓数据 © OpenStreetMap contributors，ODbL 1.0；历史与建筑信息以官方资料为准。图志中的实景照片来自海南中学官网公开图集与公开校庆影像，仅作校园阅读与史实对照；版权归原作者与学校所有，如涉版权请联系删除。</p>
+        <p class="about-dialog__disclaimer"><span data-campus-slot="campusScope">府城初、高中部共用一张地图。初中部校门、教学楼与田径场依据公开地图及影像估绘。</span><br>本页面为非官方数字文化项目，不用于测绘、导航或校园空间决策。建筑轮廓数据 © OpenStreetMap contributors，ODbL 1.0；历史与建筑信息以官方资料为准。图志中的实景照片来自海南中学官网公开图集与公开校庆影像，仅作校园阅读与史实对照；版权归原作者与学校所有，如涉版权请联系删除。</p>
         <div class="about-dialog__footer mono">
           <span data-campus-slot="fullEn">HAINAN MIDDLE SCHOOL · FUCHENG CAMPUS</span>
           <span>THREE.JS / WEBGL / 2026</span>
@@ -519,16 +628,25 @@
       <div class="plan-dialog__header">
         <div>
           <h2 id="planTitle">校园总平面</h2>
-          <p>府城校区 · 高中部</p>
+          <p>府城校区 · 高中部与初中部</p>
         </div>
         <button class="plan-dialog__close" id="closePlan" type="button" aria-label="关闭校园地图" autofocus>×</button>
       </div>
+      <div class="plan-dialog__views" aria-label="地图范围">
+        <button type="button" id="planBoth" aria-pressed="true">初、高中部</button>
+        <button type="button" id="planSenior" aria-pressed="false">高中部详图</button>
+        <button type="button" id="planJuniorMap" aria-pressed="false">初中部详图</button>
+      </div>
       <div class="plan-dialog__map">
-        <canvas id="planMap" aria-label="北向校园总平面，点选建筑可查看图志"></canvas>
+        <canvas id="planMap" aria-label="北向校园总平面，虚线标示历史考点图中的两区联系"></canvas>
         <span class="map-panel__north mono" aria-hidden="true">N<i></i></span>
       </div>
       <div class="plan-dialog__landmarks" id="planLandmarks" role="group" aria-label="定位重点建筑"></div>
-      <p class="plan-dialog__note">建筑底图参考 OpenStreetMap。虚线为艺术楼影像估绘轮廓。</p>
+      <div class="plan-dialog__views plan-dialog__views--links" id="planDistrictLinks">
+        <button type="button" id="planOverview">查看两区三维总览</button>
+        <button type="button" id="planJunior">查看初中部三维</button>
+      </div>
+      <p class="plan-dialog__note" id="planNote">底图 © OpenStreetMap contributors。初中部建筑与场地为影像估绘。</p>
     </dialog>
 
     <div class="fatal" id="fatal" hidden>
@@ -570,6 +688,8 @@
       window.__showFatal = showFatal;
     })();
   </script>
+
+
   <script type="importmap">
     {
       "imports": {

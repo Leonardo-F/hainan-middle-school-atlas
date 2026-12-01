@@ -10,7 +10,10 @@
     "build": "node build.mjs",
     "serve": "python3 -m http.server 8080",
     "shots": "node tools/shot.mjs",
-    "shots:update": "node tools/shot.mjs --update"
+    "shots:update": "node tools/shot.mjs --update",
+    "test": "node --test tests/geometry.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "check:build": "node build.mjs --check"
   },
   "devDependencies": {
     "playwright-core": "^1.65.0",
