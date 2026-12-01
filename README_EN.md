@@ -6,7 +6,7 @@ Explore the senior and junior divisions of the Fucheng campus in an interactive 
 
 [Open the atlas](https://leonardo-f.github.io/hainan-middle-school-atlas/) · [Download the standalone HTML](https://raw.githubusercontent.com/Leonardo-F/hainan-middle-school-atlas/main/hainan-middle-school.html)
 
-![Fucheng campus overview](assets/preview/overview.jpg)
+![Fucheng campus overview](assets/preview/refactor/fucheng-overview.jpg)
 
 - **Explore the campus.** Switch between senior, junior and combined views. Open the map, landmark notes and reference photographs.
 - **See campus life.** Change the weather and time, start a guided tour, visit interiors or meet Haibai. Student views and the campus film use the senior division.

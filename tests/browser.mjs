@@ -79,6 +79,9 @@ async function postcards(page, context, { touch = false, deep = false, screensho
     }
     await press(`[data-postcard-spot="${id}"]`);
     if (id === 'junior-teaching') {
+      await press('#postcardPause');
+      await shown(page, '#postcardResume');
+      await press('#postcardResume');
       if (touch) {
         const session = await context.newCDPSession(page);
         const rect = await page.locator('#scene').boundingBox();
@@ -91,9 +94,6 @@ async function postcards(page, context, { touch = false, deep = false, screensho
         await wait(page, (pos) => window.__campusDebug.camera.position.toArray().some((v, i) => Math.abs(v - pos[i]) > 0.05), before);
         await session.detach();
       }
-      await press('#postcardPause');
-      await shown(page, '#postcardResume');
-      await press('#postcardResume');
       await press('#postcardResetFrame');
       await page.locator('#postcardLight').selectOption('10');
       if (screenshots) await screenshot(page, touch ? 'postcard-mobile' : 'postcard-compose');
@@ -255,6 +255,7 @@ try {
     await ready(page, `${app.url}/?part=junior&spot=junior-teaching&${gentle}`);
     report.mobileBootMs = Date.now() - start;
     await spot(page, 'junior-teaching');
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await screenshot(page, 'junior-mobile');
     await postcards(page, context, { touch: true, screenshots: true });
     await page.locator('#gameButton').tap();

@@ -6,7 +6,7 @@
 
 [打开在线图志](https://leonardo-f.github.io/hainan-middle-school-atlas/) · [下载单文件离线版](https://raw.githubusercontent.com/Leonardo-F/hainan-middle-school-atlas/main/hainan-middle-school.html)
 
-![府城校区两区总览](assets/preview/overview.jpg)
+![府城校区两区总览](assets/preview/refactor/fucheng-overview.jpg)
 
 - **浏览校园**。从封面进入图志，在场景左上切换两学段和总览。用平面图定位校门、教学楼与运动场。
 - **看看日常**。打开实景资料、日照和天气、自动导览、室内、学生视角、海海和巡游影片。影片与学生漫游取景位于高中部。

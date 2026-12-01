@@ -184,8 +184,8 @@ async function capture(browser, baseUrl, shot) {
     const suffix = EXTRA ? `&${EXTRA}` : '';
     const url = `${baseUrl}/${ENTRY}?still=1&nointro=1&${shot.query}${suffix}`;
     await page.goto(url, { waitUntil: 'load', timeout: 60000 });
-    await page.waitForFunction('window.__campusReady === true', { timeout: 60000 });
-    await page.waitForFunction('window.__stillReady === true', { timeout: 30000 });
+    await page.waitForFunction('window.__campusReady === true', null, { timeout: 90000 });
+    await page.waitForFunction('window.__stillReady === true', null, { timeout: 90000 });
     // 等交互提示的 1.8s CSS 延迟走完，避免页面启动快慢导致截图时有时无。
     // spot 机位在打开图志时会 markInteracted()，提示按设计保持隐藏（delay 0s）。
     await page.waitForFunction(
