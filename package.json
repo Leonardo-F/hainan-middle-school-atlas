@@ -13,7 +13,8 @@
     "shots:update": "node tools/shot.mjs --update",
     "test": "node --test tests/geometry.test.mjs",
     "test:browser": "node tests/browser.mjs",
-    "check:build": "node build.mjs --check"
+    "check:build": "node build.mjs --check",
+    "test:mobile-map": "node tests/mobile-map.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.65.0",

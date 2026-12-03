@@ -374,45 +374,6 @@
           </button>
         </div>
 
-        <section class="light-panel" aria-label="日照与天气控制">
-          <div class="light-panel__head mono">
-            <span>日照研究 / LIGHT</span>
-            <span id="lightPhase">GOLDEN HOUR</span>
-          </div>
-          <div class="light-panel__body">
-            <div class="light-panel__readout">
-              <span id="timeReadout">16:18</span>
-              <span class="light-panel__state" id="lightState">斜阳暖照</span>
-            </div>
-            <div class="light-panel__range">
-              <span class="mono">06</span>
-              <input id="timeRange" type="range" min="6" max="20.8" step="0.05" value="16.3" aria-label="调整校园日照时刻">
-              <span class="mono">21</span>
-            </div>
-          </div>
-          <div class="light-panel__ticks mono" aria-hidden="true">
-            <span>晨</span><span>午</span><span>暮</span><span>夜</span>
-          </div>
-          <div class="light-panel__weather">
-            <div class="light-panel__weather-head mono">
-              <span>天气 / WEATHER</span>
-              <span id="weatherPhase">01 / 06</span>
-            </div>
-            <div class="light-panel__weather-body">
-              <div class="light-panel__weather-readout">
-                <span class="light-panel__weather-icon" id="weatherIcon" aria-hidden="true">☀︎</span>
-                <span class="light-panel__weather-name" id="weatherName">晴</span>
-                <span class="light-panel__weather-en mono" id="weatherEn">CLEAR</span>
-              </div>
-              <input id="weatherRange" type="range" min="0" max="5" step="1" value="0"
-                aria-label="切换校园天气" aria-valuetext="晴 CLEAR">
-            </div>
-            <div class="light-panel__weather-ticks mono" aria-hidden="true">
-              <span>晴</span><span>小雨</span><span>暴雨</span><span>台风</span><span>雷雨</span><span>雪</span>
-            </div>
-          </div>
-        </section>
-
         <div class="command-dock" id="commandDock" role="toolbar" aria-label="场景控制">
           <button class="dock-button dock-button--primary" id="tourButton" type="button" aria-pressed="false">
             <svg class="icon-play" aria-hidden="true" viewBox="0 0 20 20"><path d="M6.5 4.3l9 5.7-9 5.7z"/></svg>
@@ -445,7 +406,7 @@
             <span>学生</span>
           </button>
           <span class="dock-sep" aria-hidden="true"></span>
-          <button class="dock-button dock-button--pet" id="petButton" type="button" aria-pressed="false"
+          <button class="dock-button dock-button--pet" id="petButton" type="button" aria-pressed="false" aria-controls="petPanel"
             title="电子宠物 · 海南中学吉祥物海海">
             <svg aria-hidden="true" viewBox="0 0 20 20">
               <path d="M2.9 11.1c0-3 2.7-5.2 6.3-5.2 2.6 0 4.3.8 5.5 1.7l.2-2 2 .9-.8 2.6c.2 2.9-2.3 5.6-6.4 5.6-3.4 0-6.8-1.4-6.8-3.6z"/>
@@ -496,6 +457,45 @@
           </svg>
           <span class="pet-recall__text"><b>召回海海</b><i class="mono">BRING HAIBAI BACK</i></span>
         </button>
+
+        <section class="light-panel" aria-label="日照与天气控制">
+          <div class="light-panel__head mono">
+            <span>日照研究 / LIGHT</span>
+            <span id="lightPhase">GOLDEN HOUR</span>
+          </div>
+          <div class="light-panel__body">
+            <div class="light-panel__readout">
+              <span id="timeReadout">16:18</span>
+              <span class="light-panel__state" id="lightState">斜阳暖照</span>
+            </div>
+            <div class="light-panel__range">
+              <span class="mono">06</span>
+              <input id="timeRange" type="range" min="6" max="20.8" step="0.05" value="16.3" aria-label="调整校园日照时刻">
+              <span class="mono">21</span>
+            </div>
+          </div>
+          <div class="light-panel__ticks mono" aria-hidden="true">
+            <span>晨</span><span>午</span><span>暮</span><span>夜</span>
+          </div>
+          <div class="light-panel__weather">
+            <div class="light-panel__weather-head mono">
+              <span>天气 / WEATHER</span>
+              <span id="weatherPhase">01 / 06</span>
+            </div>
+            <div class="light-panel__weather-body">
+              <div class="light-panel__weather-readout">
+                <span class="light-panel__weather-icon" id="weatherIcon" aria-hidden="true">☀︎</span>
+                <span class="light-panel__weather-name" id="weatherName">晴</span>
+                <span class="light-panel__weather-en mono" id="weatherEn">CLEAR</span>
+              </div>
+              <input id="weatherRange" type="range" min="0" max="5" step="1" value="0"
+                aria-label="切换校园天气" aria-valuetext="晴 CLEAR">
+            </div>
+            <div class="light-panel__weather-ticks mono" aria-hidden="true">
+              <span>晴</span><span>小雨</span><span>暴雨</span><span>台风</span><span>雷雨</span><span>雪</span>
+            </div>
+          </div>
+        </section>
 
         <div class="student-pick-hint" id="studentPickHint" hidden>
           <p class="student-pick-hint__kicker mono">PICK A STUDENT / 选择一位同学</p>

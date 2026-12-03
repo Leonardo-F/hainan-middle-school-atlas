@@ -5609,6 +5609,94 @@ html.has-campus-mode { overflow: hidden; }
   .stage-tools button { padding: 2px 9px; }
 }
 
+/* Portrait atlas: the map gets its own interactive rectangle. Controls are
+   ordinary page content below it, not floating over buildings or touch input.
+   The editor and postcard workspace keep their separate split-view layout. */
+@media (max-width: 680px) and (orientation: portrait) {
+  html:not(.has-campus-mode) .stage {
+    --portrait-map-height: clamp(320px, 54svh, 535px);
+    height: auto;
+    background: var(--ui-paper);
+  }
+
+  html:not(.has-campus-mode) .stage:fullscreen {
+    --portrait-map-height: max(320px, 72svh);
+    overflow: auto;
+  }
+
+  html:not(.has-campus-mode) .stage__viewport {
+    position: relative;
+    height: var(--portrait-map-height);
+  }
+
+  html:not(.has-campus-mode) .stage::before,
+  html:not(.has-campus-mode) .stage::after {
+    display: none;
+  }
+
+  html:not(.has-campus-mode) .stage > :is(.stage-title, .stage-rail, .command-dock, .pet-panel, .pet-recall, .light-panel) {
+    position: relative;
+    inset: auto;
+    width: auto;
+    max-width: none;
+    height: auto;
+    margin: 8px 10px;
+    transform: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  html:not(.has-campus-mode) .stage-title {
+    padding: 3px 0 0;
+  }
+
+  html:not(.has-campus-mode) .stage-navigation .division-picker {
+    margin-top: 5px;
+  }
+
+  html:not(.has-campus-mode) .stage-rail {
+    width: max-content;
+    flex-direction: row;
+  }
+
+  html:not(.has-campus-mode) .stage-rail .rail-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  html:not(.has-campus-mode) .stage-rail .rail-sep {
+    width: 1px;
+    height: auto;
+  }
+
+  html:not(.has-campus-mode) .command-dock {
+    flex-wrap: wrap;
+  }
+
+  html:not(.has-campus-mode) .command-dock .dock-button {
+    flex: 1 0 auto;
+    min-height: 44px;
+    font-size: 10px;
+  }
+
+  html:not(.has-campus-mode) .command-dock .dock-sep {
+    display: none;
+  }
+
+  html:not(.has-campus-mode) .light-panel {
+    margin-bottom: 12px;
+  }
+
+  html:not(.has-campus-mode) .stage > :is(.film, .student-view) {
+    bottom: auto;
+    height: var(--portrait-map-height);
+  }
+
+  html:not(.has-campus-mode) .app:is(.is-filming, .is-student-view) .stage > :is(.stage-title, .stage-rail, .command-dock, .pet-panel, .pet-recall, .light-panel) {
+    visibility: hidden;
+  }
+}
+
 </style>
 </head>
 <body data-night="false">
@@ -5969,45 +6057,6 @@ html.has-campus-mode { overflow: hidden; }
           </button>
         </div>
 
-        <section class="light-panel" aria-label="日照与天气控制">
-          <div class="light-panel__head mono">
-            <span>日照研究 / LIGHT</span>
-            <span id="lightPhase">GOLDEN HOUR</span>
-          </div>
-          <div class="light-panel__body">
-            <div class="light-panel__readout">
-              <span id="timeReadout">16:18</span>
-              <span class="light-panel__state" id="lightState">斜阳暖照</span>
-            </div>
-            <div class="light-panel__range">
-              <span class="mono">06</span>
-              <input id="timeRange" type="range" min="6" max="20.8" step="0.05" value="16.3" aria-label="调整校园日照时刻">
-              <span class="mono">21</span>
-            </div>
-          </div>
-          <div class="light-panel__ticks mono" aria-hidden="true">
-            <span>晨</span><span>午</span><span>暮</span><span>夜</span>
-          </div>
-          <div class="light-panel__weather">
-            <div class="light-panel__weather-head mono">
-              <span>天气 / WEATHER</span>
-              <span id="weatherPhase">01 / 06</span>
-            </div>
-            <div class="light-panel__weather-body">
-              <div class="light-panel__weather-readout">
-                <span class="light-panel__weather-icon" id="weatherIcon" aria-hidden="true">☀︎</span>
-                <span class="light-panel__weather-name" id="weatherName">晴</span>
-                <span class="light-panel__weather-en mono" id="weatherEn">CLEAR</span>
-              </div>
-              <input id="weatherRange" type="range" min="0" max="5" step="1" value="0"
-                aria-label="切换校园天气" aria-valuetext="晴 CLEAR">
-            </div>
-            <div class="light-panel__weather-ticks mono" aria-hidden="true">
-              <span>晴</span><span>小雨</span><span>暴雨</span><span>台风</span><span>雷雨</span><span>雪</span>
-            </div>
-          </div>
-        </section>
-
         <div class="command-dock" id="commandDock" role="toolbar" aria-label="场景控制">
           <button class="dock-button dock-button--primary" id="tourButton" type="button" aria-pressed="false">
             <svg class="icon-play" aria-hidden="true" viewBox="0 0 20 20"><path d="M6.5 4.3l9 5.7-9 5.7z"/></svg>
@@ -6040,7 +6089,7 @@ html.has-campus-mode { overflow: hidden; }
             <span>学生</span>
           </button>
           <span class="dock-sep" aria-hidden="true"></span>
-          <button class="dock-button dock-button--pet" id="petButton" type="button" aria-pressed="false"
+          <button class="dock-button dock-button--pet" id="petButton" type="button" aria-pressed="false" aria-controls="petPanel"
             title="电子宠物 · 海南中学吉祥物海海">
             <svg aria-hidden="true" viewBox="0 0 20 20">
               <path d="M2.9 11.1c0-3 2.7-5.2 6.3-5.2 2.6 0 4.3.8 5.5 1.7l.2-2 2 .9-.8 2.6c.2 2.9-2.3 5.6-6.4 5.6-3.4 0-6.8-1.4-6.8-3.6z"/>
@@ -6091,6 +6140,45 @@ html.has-campus-mode { overflow: hidden; }
           </svg>
           <span class="pet-recall__text"><b>召回海海</b><i class="mono">BRING HAIBAI BACK</i></span>
         </button>
+
+        <section class="light-panel" aria-label="日照与天气控制">
+          <div class="light-panel__head mono">
+            <span>日照研究 / LIGHT</span>
+            <span id="lightPhase">GOLDEN HOUR</span>
+          </div>
+          <div class="light-panel__body">
+            <div class="light-panel__readout">
+              <span id="timeReadout">16:18</span>
+              <span class="light-panel__state" id="lightState">斜阳暖照</span>
+            </div>
+            <div class="light-panel__range">
+              <span class="mono">06</span>
+              <input id="timeRange" type="range" min="6" max="20.8" step="0.05" value="16.3" aria-label="调整校园日照时刻">
+              <span class="mono">21</span>
+            </div>
+          </div>
+          <div class="light-panel__ticks mono" aria-hidden="true">
+            <span>晨</span><span>午</span><span>暮</span><span>夜</span>
+          </div>
+          <div class="light-panel__weather">
+            <div class="light-panel__weather-head mono">
+              <span>天气 / WEATHER</span>
+              <span id="weatherPhase">01 / 06</span>
+            </div>
+            <div class="light-panel__weather-body">
+              <div class="light-panel__weather-readout">
+                <span class="light-panel__weather-icon" id="weatherIcon" aria-hidden="true">☀︎</span>
+                <span class="light-panel__weather-name" id="weatherName">晴</span>
+                <span class="light-panel__weather-en mono" id="weatherEn">CLEAR</span>
+              </div>
+              <input id="weatherRange" type="range" min="0" max="5" step="1" value="0"
+                aria-label="切换校园天气" aria-valuetext="晴 CLEAR">
+            </div>
+            <div class="light-panel__weather-ticks mono" aria-hidden="true">
+              <span>晴</span><span>小雨</span><span>暴雨</span><span>台风</span><span>雷雨</span><span>雪</span>
+            </div>
+          </div>
+        </section>
 
         <div class="student-pick-hint" id="studentPickHint" hidden>
           <p class="student-pick-hint__kicker mono">PICK A STUDENT / 选择一位同学</p>
@@ -66608,6 +66696,8 @@ void main() {
 	  'junior-field': 50
 	};
 
+	const portraitMapLayout = window.matchMedia('(max-width: 680px) and (orientation: portrait)');
+
 	function isPhoneLayout() {
 	  return window.innerWidth <= 900;
 	}
@@ -67221,8 +67311,12 @@ void main() {
 	      showToast('海海又游回来啦');
 	    }
 	    setPetPanel(!petPanelOpen);
+	    if (petPanelOpen && portraitMapLayout.matches) panel.scrollIntoView({ block: 'nearest' });
 	  });
-	  $('#petClose')?.addEventListener('click', () => setPetPanel(false));
+	  $('#petClose')?.addEventListener('click', () => {
+	    setPetPanel(false);
+	    if (portraitMapLayout.matches) button.focus();
+	  });
 	  $('#petTouch')?.addEventListener('click', () => {
 	    if (pet.pet()) showToast('海海很喜欢被摸头');
 	    refreshPetHud();
@@ -67309,9 +67403,9 @@ void main() {
 	  panel.hidden = !petPanelOpen;
 	  button?.classList.toggle('is-on', petPanelOpen);
 	  button?.setAttribute('aria-pressed', String(petPanelOpen));
-	  // 手机上宠物面板是整宽底部抽屉，打开时把海海临时移到抽屉上方，关掉再放回。
+	  // 仍采用叠层面板的中小屏需要临时移开海海；竖屏面板在画布之外。
 	  if (pet) {
-	    if (petPanelOpen && !wasOpen && isPhoneLayout()) {
+	    if (petPanelOpen && !wasOpen && isPhoneLayout() && !portraitMapLayout.matches) {
 	      petPanelAnchorSaved = pet.getAnchor();
 	      petPanelMoved = false;
 	      pet.setAnchor(0.55, 0.26, { save: false });

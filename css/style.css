@@ -5309,3 +5309,91 @@ html.has-campus-mode { overflow: hidden; }
   .campus-mode button, .stage-tools button { min-height: 44px; }
   .stage-tools button { padding: 2px 9px; }
 }
+
+/* Portrait atlas: the map gets its own interactive rectangle. Controls are
+   ordinary page content below it, not floating over buildings or touch input.
+   The editor and postcard workspace keep their separate split-view layout. */
+@media (max-width: 680px) and (orientation: portrait) {
+  html:not(.has-campus-mode) .stage {
+    --portrait-map-height: clamp(320px, 54svh, 535px);
+    height: auto;
+    background: var(--ui-paper);
+  }
+
+  html:not(.has-campus-mode) .stage:fullscreen {
+    --portrait-map-height: max(320px, 72svh);
+    overflow: auto;
+  }
+
+  html:not(.has-campus-mode) .stage__viewport {
+    position: relative;
+    height: var(--portrait-map-height);
+  }
+
+  html:not(.has-campus-mode) .stage::before,
+  html:not(.has-campus-mode) .stage::after {
+    display: none;
+  }
+
+  html:not(.has-campus-mode) .stage > :is(.stage-title, .stage-rail, .command-dock, .pet-panel, .pet-recall, .light-panel) {
+    position: relative;
+    inset: auto;
+    width: auto;
+    max-width: none;
+    height: auto;
+    margin: 8px 10px;
+    transform: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  html:not(.has-campus-mode) .stage-title {
+    padding: 3px 0 0;
+  }
+
+  html:not(.has-campus-mode) .stage-navigation .division-picker {
+    margin-top: 5px;
+  }
+
+  html:not(.has-campus-mode) .stage-rail {
+    width: max-content;
+    flex-direction: row;
+  }
+
+  html:not(.has-campus-mode) .stage-rail .rail-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  html:not(.has-campus-mode) .stage-rail .rail-sep {
+    width: 1px;
+    height: auto;
+  }
+
+  html:not(.has-campus-mode) .command-dock {
+    flex-wrap: wrap;
+  }
+
+  html:not(.has-campus-mode) .command-dock .dock-button {
+    flex: 1 0 auto;
+    min-height: 44px;
+    font-size: 10px;
+  }
+
+  html:not(.has-campus-mode) .command-dock .dock-sep {
+    display: none;
+  }
+
+  html:not(.has-campus-mode) .light-panel {
+    margin-bottom: 12px;
+  }
+
+  html:not(.has-campus-mode) .stage > :is(.film, .student-view) {
+    bottom: auto;
+    height: var(--portrait-map-height);
+  }
+
+  html:not(.has-campus-mode) .app:is(.is-filming, .is-student-view) .stage > :is(.stage-title, .stage-rail, .command-dock, .pet-panel, .pet-recall, .light-panel) {
+    visibility: hidden;
+  }
+}

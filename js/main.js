@@ -247,6 +247,8 @@ const MOBILE_FRAME_WIDTH = {
   'junior-field': 50
 };
 
+const portraitMapLayout = window.matchMedia('(max-width: 680px) and (orientation: portrait)');
+
 function isPhoneLayout() {
   return window.innerWidth <= 900;
 }
@@ -860,8 +862,12 @@ function setupPetUI() {
       showToast('海海又游回来啦');
     }
     setPetPanel(!petPanelOpen);
+    if (petPanelOpen && portraitMapLayout.matches) panel.scrollIntoView({ block: 'nearest' });
   });
-  $('#petClose')?.addEventListener('click', () => setPetPanel(false));
+  $('#petClose')?.addEventListener('click', () => {
+    setPetPanel(false);
+    if (portraitMapLayout.matches) button.focus();
+  });
   $('#petTouch')?.addEventListener('click', () => {
     if (pet.pet()) showToast('海海很喜欢被摸头');
     refreshPetHud();
@@ -948,9 +954,9 @@ function setPetPanel(open) {
   panel.hidden = !petPanelOpen;
   button?.classList.toggle('is-on', petPanelOpen);
   button?.setAttribute('aria-pressed', String(petPanelOpen));
-  // 手机上宠物面板是整宽底部抽屉，打开时把海海临时移到抽屉上方，关掉再放回。
+  // 仍采用叠层面板的中小屏需要临时移开海海；竖屏面板在画布之外。
   if (pet) {
-    if (petPanelOpen && !wasOpen && isPhoneLayout()) {
+    if (petPanelOpen && !wasOpen && isPhoneLayout() && !portraitMapLayout.matches) {
       petPanelAnchorSaved = pet.getAnchor();
       petPanelMoved = false;
       pet.setAnchor(0.55, 0.26, { save: false });
