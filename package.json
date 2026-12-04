@@ -14,7 +14,8 @@
     "test": "node --test tests/geometry.test.mjs",
     "test:browser": "node tests/browser.mjs",
     "check:build": "node build.mjs --check",
-    "test:mobile-map": "node tests/mobile-map.mjs"
+    "test:mobile-map": "node tests/mobile-map.mjs",
+    "test:overview": "node tests/overview-perf.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.65.0",
