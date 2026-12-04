@@ -715,6 +715,58 @@ function palmFrondGeometry(length, width, tweak = 0) {
   return geo;
 }
 
+// Batch only direct, opaque tree parts. Keep the foliage pivot separate from
+// the trunk so wind motion, shadow flags and per-tree culling remain intact.
+function batchTreeParts(group) {
+  const buckets = new Map();
+  for (const mesh of group.children) {
+    if (!mesh.isMesh || mesh.material.transparent || Array.isArray(mesh.material)) continue;
+    const { geometry } = mesh;
+    const layout = Object.keys(geometry.attributes).sort().join(',');
+    if (layout !== 'normal,position,uv') continue;
+    const key = [mesh.material.id, mesh.castShadow, mesh.receiveShadow, Boolean(geometry.index)].join(':');
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(mesh);
+  }
+  for (const meshes of buckets.values()) {
+    if (meshes.length < 2) continue;
+    const first = meshes[0];
+    const count = meshes.reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count, 0);
+    const positions = new Float32Array(count * 3);
+    const normals = new Float32Array(count * 3);
+    const uv = new Float32Array(count * 2);
+    const indexCount = meshes.reduce((sum, mesh) => sum + (mesh.geometry.index?.count ?? 0), 0);
+    const IndexArray = count > 65535 ? Uint32Array : Uint16Array;
+    const indices = indexCount ? new IndexArray(indexCount) : null;
+    let vertex = 0;
+    let index = 0;
+    for (const mesh of meshes) {
+      mesh.updateMatrix();
+      // The procedural meshes own their geometry and haven't been rendered yet.
+      const geo = mesh.geometry.applyMatrix4(mesh.matrix);
+      positions.set(geo.attributes.position.array, vertex * 3);
+      normals.set(geo.attributes.normal.array, vertex * 3);
+      uv.set(geo.attributes.uv.array, vertex * 2);
+      if (indices) {
+        for (const i of geo.index.array) indices[index++] = i + vertex;
+      }
+      vertex += geo.attributes.position.count;
+      mesh.removeFromParent();
+      geo.dispose();
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (indices) geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.computeBoundingSphere();
+    const batch = new THREE.Mesh(geometry, first.material);
+    batch.castShadow = first.castShadow;
+    batch.receiveShadow = first.receiveShadow;
+    group.add(batch);
+  }
+}
+
 function createPalm(materials, { height = 7, lean = 0.4, phase = 0, scale = 1 } = {}) {
   const group = new THREE.Group();
   const trunkCurve = new THREE.CatmullRomCurve3([
@@ -774,6 +826,8 @@ function createPalm(materials, { height = 7, lean = 0.4, phase = 0, scale = 1 } 
     nut.position.set(Math.cos(i * 2.1) * 0.2, -0.12, Math.sin(i * 2.1) * 0.2);
     crown.add(nut);
   }
+  batchTreeParts(group);
+  batchTreeParts(crown);
   group.add(crown);
   group.scale.setScalar(scale);
   group.userData.sway = { node: crown, phase, amplitude: 0.018 };
@@ -864,6 +918,8 @@ function createCanopyTree(
       }
     }
   }
+  batchTreeParts(group);
+  batchTreeParts(canopy);
   group.add(canopy);
   group.userData.sway = {
     node: canopy,
