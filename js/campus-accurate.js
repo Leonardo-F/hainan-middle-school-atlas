@@ -1,5 +1,5 @@
-import { Vector3, MathUtils, Shape, ShapeGeometry, Mesh, ExtrudeGeometry, BufferGeometry, LineSegments, Group, MeshStandardMaterial, DoubleSide, MeshBasicMaterial, LineBasicMaterial, CanvasTexture, SRGBColorSpace, RepeatWrapping, CylinderGeometry, SphereGeometry, ConeGeometry, BoxGeometry, DodecahedronGeometry, PlaneGeometry, InstancedMesh, Object3D, IcosahedronGeometry, CircleGeometry, Color, ShaderMaterial, BackSide, Scene, PMREMGenerator, HemisphereLight, DirectionalLight, AmbientLight, Line, PointLight, CatmullRomCurve3, RingGeometry, Fog } from 'three';
-import { mulberry32, buildMaterials, placeBox, createBench, addPath, createGoal, markSpot, createHipRoof, plane, createPalm, createCanopyTree, addTreeContactShadow, addHedge, createLampPost, createStudent } from './scene-kit.js';
+import { Vector3, MathUtils, Shape, ShapeGeometry, Mesh, ExtrudeGeometry, BufferGeometry, BufferAttribute, LineSegments, Group, MeshStandardMaterial, DoubleSide, MeshBasicMaterial, LineBasicMaterial, CanvasTexture, SRGBColorSpace, RepeatWrapping, CylinderGeometry, SphereGeometry, ConeGeometry, BoxGeometry, DodecahedronGeometry, PlaneGeometry, InstancedMesh, Object3D, IcosahedronGeometry, CircleGeometry, Color, ShaderMaterial, BackSide, Scene, PMREMGenerator, HemisphereLight, DirectionalLight, AmbientLight, Line, PointLight, CatmullRomCurve3, RingGeometry, Fog, Box3 } from 'three';
+import { mulberry32, buildMaterials, placeBox, createBench, addPath, createGoal, markSpot, createHipRoof, plane, createPalm, createCanopyTree, addTreeContactShadow, batchTreeContactShadows, addHedge, createLampPost, createStudent } from './scene-kit.js';
 import { containsPoint, nearestEdge, polylineDistance, pointDistance, createNavigation } from './core/geometry.js';
 import { SITE as SITE_FALLBACK, ART_BUILDING } from './site.js';
 import { makeTextures, applyDetailMaps } from './textures.js';
@@ -197,6 +197,84 @@ function disposeSceneResources(root, extraTextures) {
   return released;
 }
 
+/**
+ * Merge opaque MeshStandardMaterial meshes that are direct children of the same
+ * group and share a material, shadow flags and pick target. Only geometry is
+ * combined; groups keep their transforms, names and userData so editor roots
+ * and animated groups remain intact.
+ */
+function mergeStaticSiblingMeshes(root, options = {}) {
+  const { skipGroups = new Set(), dynamicGeometries = new Set() } = options;
+  const groups = [];
+  root.traverse((object) => { if (object.isGroup) groups.push(object); });
+  for (const group of groups) {
+    if (skipGroups.has(group)) continue;
+    const buckets = new Map();
+    for (const mesh of group.children) {
+      if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) continue;
+      const { material, geometry } = mesh;
+      if (!material?.isMeshStandardMaterial || Array.isArray(material)) continue;
+      if (material.transparent || material.visible === false || mesh.visible === false) continue;
+      if (!geometry?.attributes?.position || !geometry.attributes.normal) continue;
+      if (dynamicGeometries.has(geometry) || mesh.userData?.studentHit) continue;
+      if (geometry.morphAttributes && Object.keys(geometry.morphAttributes).length) continue;
+      const attributes = Object.keys(geometry.attributes).sort()
+        .map((name) => `${name}:${geometry.attributes[name].itemSize}:${Boolean(geometry.attributes[name].normalized)}`)
+        .join(',');
+      if (Object.values(geometry.attributes).some((attribute) => !(attribute.array instanceof Float32Array))) continue;
+      const key = [
+        material.id, mesh.castShadow, mesh.receiveShadow, mesh.renderOrder, mesh.visible,
+        mesh.frustumCulled, mesh.userData?.spot ?? '', attributes
+      ].join('|');
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(mesh);
+    }
+    for (const meshes of buckets.values()) {
+      if (meshes.length < 2) continue;
+      const first = meshes[0];
+      const attributeNames = Object.keys(first.geometry.attributes);
+      const pieces = meshes.map((mesh) => {
+        mesh.updateMatrix();
+        const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+        geometry.applyMatrix4(mesh.matrix);
+        return { mesh, geometry };
+      });
+      const count = pieces.reduce((sum, { geometry }) => sum + geometry.attributes.position.count, 0);
+      const arrays = attributeNames.map((name) => {
+        const { itemSize } = first.geometry.attributes[name];
+        return { itemSize, data: new Float32Array(count * itemSize) };
+      });
+      let offset = 0;
+      for (const { geometry } of pieces) {
+        const vertexCount = geometry.attributes.position.count;
+        attributeNames.forEach((name, index) => {
+          const source = geometry.attributes[name];
+          arrays[index].data.set(source.array, offset * source.itemSize);
+        });
+        offset += vertexCount;
+      }
+      const merged = new BufferGeometry();
+      attributeNames.forEach((name, index) => {
+        const attribute = first.geometry.attributes[name];
+        merged.setAttribute(name, new BufferAttribute(arrays[index].data, attribute.itemSize, attribute.normalized));
+      });
+      merged.computeBoundingBox();
+      merged.computeBoundingSphere();
+      const batch = new Mesh(merged, first.material);
+      batch.castShadow = first.castShadow;
+      batch.receiveShadow = first.receiveShadow;
+      batch.renderOrder = first.renderOrder;
+      batch.frustumCulled = first.frustumCulled;
+      if (first.userData?.spot) batch.userData.spot = first.userData.spot;
+      for (const { mesh, geometry } of pieces) {
+        geometry.dispose();
+        mesh.removeFromParent();
+      }
+      group.add(batch);
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /*  Main                                                               */
 /* ------------------------------------------------------------------ */
@@ -228,6 +306,7 @@ export function buildCampus(scene, renderer, options = {}) {
   const instances = createBuildingInstances();
   const vegetation = { senior: [], junior: [] };
   const swayers = [];
+  const treeContactShadows = [];
   const lampSprites = [];
   const lampGlowMaterials = [];
   const pointLights = [];
@@ -2278,7 +2357,7 @@ export function buildCampus(scene, renderer, options = {}) {
     vegetation.senior.push({ point: [p.x, p.z], crown: crown * trim, trunk: 0.28, landmark: p.kind === 'hero' });
     world.add(tree);
     if (tree.userData.sway) swayers.push(tree.userData.sway);
-    addTreeContactShadow(world, M, p.x, p.z, p.kind === 'hero' ? 4.6 : 2.2, 0.26);
+    treeContactShadows.push(addTreeContactShadow(world, M, p.x, p.z, p.kind === 'hero' ? 4.6 : 2.2, 0.26));
     if (p.kind === 'hero') {
       // banyan-like aerial roots around the centennial tree
       for (let r = 0; r < 14; r += 1) {
@@ -2328,6 +2407,7 @@ export function buildCampus(scene, renderer, options = {}) {
       landmarkGroups.tree = tree;
     }
   }
+  batchTreeContactShadows(world, treeContactShadows);
 
   // hedges along the main axis and courtyard edges
   const hedges = [
@@ -3120,6 +3200,43 @@ export function buildCampus(scene, renderer, options = {}) {
   }
   world.add(senior, junior);
 
+  // Merge repeated static parts inside each group. Editor-transformed roots
+  // are groups or direct children of senior, so senior itself is left intact.
+  mergeStaticSiblingMeshes(world, {
+    skipGroups: new Set([world, senior]),
+    dynamicGeometries: new Set(flagWavers.map((waver) => waver.geo))
+  });
+  pickables.length = 0;
+  world.traverse((object) => {
+    if (object.isMesh && object.userData?.spot) pickables.push(object);
+  });
+
+  /* ------------------- interior visibility culling ------------------ */
+  // The low-poly rooms sit inside solid shells. They are only visible when
+  // the camera is inside a room, so hide their meshes for every exterior view.
+  // Lights stay in place so exterior illumination and shadow flags do not change.
+  const interiorRooms = [];
+  if (interiors?.group) {
+    world.updateMatrixWorld(true);
+    for (const room of interiors.group.children) {
+      if (!room.isGroup) continue;
+      const box = new Box3().setFromObject(room).expandByScalar(2);
+      const meshes = [];
+      room.traverse((object) => { if (object.isMesh) meshes.push(object); });
+      interiorRooms.push({ room, meshes, box, visible: null });
+    }
+  }
+
+  function updateInteriorVisibility(camera) {
+    if (disposed || !camera?.position) return;
+    for (const entry of interiorRooms) {
+      const show = entry.box.containsPoint(camera.position);
+      if (show === entry.visible) continue;
+      entry.visible = show;
+      for (const mesh of entry.meshes) mesh.visible = show;
+    }
+  }
+
   /* ---------------------------- API --------------------------------- */
   return {
     campus: world,
@@ -3179,6 +3296,8 @@ export function buildCampus(scene, renderer, options = {}) {
     /** 室内机位（世界坐标）：mainHallLobby / mainHallCorridor / mainHallClassroom /
      *  libraryReading，每项 { position, target, fov }，供自动化影片使用。 */
     interiorCameras: interiors.cameras,
+    /** 只在相机进入房间包围盒时显示室内网格，避免室外总览为不可见室内付出绘制调用。 */
+    updateInteriorVisibility,
     /** 释放本场景 GPU 资源；切换校区 / 重建前调用（幂等）。 */
     dispose
   };

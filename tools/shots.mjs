@@ -31,14 +31,15 @@ export const SHOTS = [
   { name: 'classroom', viewport: [1440, 900], query: 'spot=classroom&hour=16' },
   { name: 'stone', viewport: [1440, 900], query: 'spot=stone&hour=10' },
   { name: 'pet', viewport: [1440, 900], query: 'hour=16&pet=on' },
-  // 雨丝/雪粒 shader 由时间驱动；具体差异由 per-shot tolerance 兜底。
+  // 雨丝/雪粒 shader 由时间驱动；冻结前主循环推进的帧数会有少量差异，
+  // 由 per-shot tolerance 兜底。
   {
     name: 'heavy-rain',
     viewport: [1440, 900],
     query: 'hour=16&weather=heavy-rain',
     tolerance: 0.05
   },
-  { name: 'snow', viewport: [1440, 900], query: 'hour=10&weather=snow' },
+  { name: 'snow', viewport: [1440, 900], query: 'hour=10&weather=snow', tolerance: 0.01 },
   { name: 'mobile', viewport: [390, 844], query: 'hour=16', tolerance: 0.008 },
   { name: 'junior-overview', viewport: [1160, 792], query: 'part=junior&hour=13' },
   { name: 'junior-gate', viewport: [1160, 792], query: 'part=junior&spot=junior-gate&hour=13' },

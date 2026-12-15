@@ -1427,7 +1427,10 @@ function setupWorkspaceModes() {
       workspaceMode.dirty = true;
       renderer.shadowMap.needsUpdate = true;
     },
-    render: () => renderer.render(scene, camera)
+    render: () => {
+      campus.updateInteriorVisibility?.(camera);
+      renderer.render(scene, camera);
+    }
   };
   workspaceModes = {
     editor: createEditor($('#editorPanel'), view),
@@ -3080,6 +3083,7 @@ function renderFrame(now) {
     if (workspaceMode.name === 'game') workspaceModes.game.tick();
     if (workspaceMode.dirty) {
       campus.updateBuildingLabels(camera);
+      campus.updateInteriorVisibility?.(camera);
       renderer.render(scene, camera);
       workspaceMode.dirty = false;
     }
@@ -3088,6 +3092,7 @@ function renderFrame(now) {
   campus.tick(delta);
   weather?.tick?.(delta);
   campus.updateBuildingLabels(camera);
+  campus.updateInteriorVisibility?.(camera);
   // 影片期间相机由 js/film.js 驱动；学生视角期间相机跟随学生；
   // 两者都跳过补间、OrbitControls 回写与边界钳制。
   if (state.studentFollow) {

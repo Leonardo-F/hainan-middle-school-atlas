@@ -13,7 +13,7 @@ try {
     const page = await browser.newPage({ reducedMotion: 'reduce', ...options });
     const errors = watchErrors(page);
     await ready(page, `${site.url}/?nointro=1&part=both&env=off&detail=off&still=1`, true);
-    const { vegetation, ...perf } = await page.evaluate(() => {
+    const { vegetation, interior, ...perf } = await page.evaluate(() => {
       const { renderer, scene, camera, sceneApi } = window.__campusDebug;
       const { calls, triangles } = renderer.info.render;
       const gl = renderer.getContext();
@@ -27,24 +27,38 @@ try {
         if (i >= 3) samples.push(performance.now() - start);
       }
       samples.sort((a, b) => a - b);
+      const interiorMeshes = (() => {
+        const group = scene.getObjectByName('interiors');
+        let total = 0;
+        let visible = 0;
+        group?.traverse((object) => {
+          if (!object.isMesh) return;
+          total += 1;
+          if (object.visible) visible += 1;
+        });
+        return { total, visible };
+      })();
       return {
         calls,
         triangles,
         renderMedianMs: Number(samples[4].toFixed(2)),
         gpu: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null,
         viewport: [innerWidth, innerHeight],
-        vegetation: sceneApi.vegetation()
+        vegetation: sceneApi.vegetation(),
+        interior: interiorMeshes
       };
     });
     assert.equal(await page.locator('#app').getAttribute('data-part'), 'both');
     assert.deepEqual(errors, []);
+    assert.ok(interior.total > 0, `${label}: no interior meshes found`);
+    assert.equal(interior.visible, 0, `${label}: exterior view still draws interior rooms`);
     const placementHash = createHash('sha256').update(JSON.stringify(vegetation)).digest('hex');
     console.log(JSON.stringify({ label, browser: browser.version(), ...perf, placementHash }));
     if (shots) {
       await page.locator('#scene').screenshot({ timeout: 90000, path: `${shots}-${label}.png` });
     }
     if (!process.env.ATLAS_MEASURE_ONLY) {
-      assert.ok(perf.calls < 5500, `${label}: ${perf.calls} draw calls`);
+      assert.ok(perf.calls < 2050, `${label}: ${perf.calls} draw calls`);
     }
     await page.close();
   }

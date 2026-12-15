@@ -17,6 +17,8 @@ CHROME_PATH=/path/to/chromium npm run shots -- --only=gate,junior-teaching
 
 默认比较阈值为 0.2% 差异像素，每个机位可指定阈值。WebGL 或字体不同的环境应建立独立基准，不与原目录混用。
 
+雨、雪机位的粒子由时间驱动，冻结前主循环可能多推进若干帧，因此 `heavy-rain` 保留 5%、`snow` 保留 1% 的机位容差。
+
 可以复查仓库保留的三个 Chromium 158 / Linux SwiftShader 参考机位。其他环境可用独立基准。
 
 ```bash

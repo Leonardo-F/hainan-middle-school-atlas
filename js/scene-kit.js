@@ -767,6 +767,91 @@ function batchTreeParts(group) {
   }
 }
 
+/**
+ * Merge the direct mesh children of a group into one vertex-colored mesh per
+ * shading signature. Only opaque, map-free standard materials are considered;
+ * meshes that already carry their own color texture or animation stay intact.
+ * The merged geometry keeps each source material's linear color.
+ */
+function mergeVertexColoredChildren(group, cache) {
+  const hasMaps = (material) => Boolean(material.map || material.alphaMap || material.normalMap
+    || material.bumpMap || material.displacementMap || material.roughnessMap
+    || material.metalnessMap || material.emissiveMap || material.aoMap
+    || material.lightMap || material.envMap);
+  const buckets = new Map();
+  for (const mesh of group.children) {
+    if (!mesh.isMesh || mesh.isInstancedMesh) continue;
+    const { material, geometry } = mesh;
+    if (!material?.isMeshStandardMaterial || Array.isArray(material)) continue;
+    if (material.transparent || material.wireframe || hasMaps(material)) continue;
+    if (!geometry.attributes.position || !geometry.attributes.normal) continue;
+    if (geometry.morphAttributes && Object.keys(geometry.morphAttributes).length) continue;
+    const key = [
+      material.roughness, material.metalness, material.flatShading, material.side,
+      material.opacity, material.depthWrite, material.depthTest, material.emissive?.getHexString(),
+      mesh.castShadow, mesh.receiveShadow
+    ].join(':');
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(mesh);
+  }
+  for (const meshes of buckets.values()) {
+    if (meshes.length < 2) continue;
+    const first = meshes[0];
+    let vertexMaterial = cache.get(first.material.roughness + ':' + first.material.metalness + ':' + first.material.flatShading
+      + ':' + first.material.side + ':' + first.material.opacity + ':' + first.material.depthWrite
+      + ':' + first.material.depthTest + ':' + first.material.emissive?.getHexString());
+    if (!vertexMaterial) {
+      vertexMaterial = first.material.clone();
+      vertexMaterial.name = 'vertex-colored: ' + first.material.name;
+      vertexMaterial.color.setRGB(1, 1, 1);
+      vertexMaterial.vertexColors = true;
+      cache.set(first.material.roughness + ':' + first.material.metalness + ':' + first.material.flatShading
+        + ':' + first.material.side + ':' + first.material.opacity + ':' + first.material.depthWrite
+        + ':' + first.material.depthTest + ':' + first.material.emissive?.getHexString(), vertexMaterial);
+    }
+    const pieces = meshes.map((mesh) => {
+      mesh.updateMatrix();
+      const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      geometry.applyMatrix4(mesh.matrix);
+      return { mesh, geometry };
+    });
+    const count = pieces.reduce((sum, { geometry }) => sum + geometry.attributes.position.count, 0);
+    const positions = new Float32Array(count * 3);
+    const normals = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    let offset = 0;
+    for (const { mesh, geometry } of pieces) {
+      const position = geometry.attributes.position;
+      const normal = geometry.attributes.normal;
+      const color = mesh.material.color;
+      for (let i = 0; i < position.count; i += 1) {
+        const p = (offset + i) * 3;
+        positions[p] = position.getX(i);
+        positions[p + 1] = position.getY(i);
+        positions[p + 2] = position.getZ(i);
+        normals[p] = normal.getX(i);
+        normals[p + 1] = normal.getY(i);
+        normals[p + 2] = normal.getZ(i);
+        colors[p] = color.r;
+        colors[p + 1] = color.g;
+        colors[p + 2] = color.b;
+      }
+      offset += position.count;
+      geometry.dispose();
+      mesh.removeFromParent();
+    }
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    merged.computeBoundingSphere();
+    const batch = new THREE.Mesh(merged, vertexMaterial);
+    batch.castShadow = first.castShadow;
+    batch.receiveShadow = first.receiveShadow;
+    group.add(batch);
+  }
+}
+
 function createPalm(materials, { height = 7, lean = 0.4, phase = 0, scale = 1 } = {}) {
   const group = new THREE.Group();
   const trunkCurve = new THREE.CatmullRomCurve3([
@@ -939,7 +1024,38 @@ function addTreeContactShadow(parent, materials, x, z, radius, opacity = 0.34) {
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(x, Y0 + 0.04, z);
   mesh.renderOrder = 1;
+  mesh.userData.contactShadowRadius = radius;
   parent.add(mesh);
+  return mesh;
+}
+
+/** Collapse per-tree contact shadow planes into one instanced draw per opacity. */
+function batchTreeContactShadows(parent, shadows) {
+  const buckets = new Map();
+  for (const mesh of shadows || []) {
+    const key = mesh.material.opacity;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(mesh);
+  }
+  for (const meshes of buckets.values()) {
+    if (meshes.length < 2) continue;
+    const material = meshes[0].material;
+    const batch = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, meshes.length);
+    const dummy = new THREE.Object3D();
+    meshes.forEach((mesh, index) => {
+      dummy.position.copy(mesh.position);
+      dummy.rotation.copy(mesh.rotation);
+      dummy.scale.setScalar(mesh.userData.contactShadowRadius * 2);
+      dummy.updateMatrix();
+      batch.setMatrixAt(index, dummy.matrix);
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      if (mesh.material !== material) mesh.material.dispose();
+    });
+    batch.renderOrder = 1;
+    batch.computeBoundingSphere();
+    parent.add(batch);
+  }
 }
 
 function addHedge(parent, materials, points, height = 0.65, width = 0.75) {
@@ -1170,6 +1286,10 @@ function createStudent(materials, options = {}) {
   body.position.y = 0.663;
   group.add(body);
 
+  const vertexCache = materials.studentVertexMaterials || (materials.studentVertexMaterials = new Map());
+  for (const limb of [...legs, ...arms]) mergeVertexColoredChildren(limb, vertexCache);
+  mergeVertexColoredChildren(body, vertexCache);
+
   group.userData.walk = { legs, arms, body };
   group.userData.gender = girl ? 'f' : 'm';
   group.userData.style = formal ? 'formal' : 'sport';
@@ -1320,6 +1440,7 @@ export {
   createCanopyTree,
   addHedge,
   addTreeContactShadow,
+  batchTreeContactShadows,
   createStudent,
   createLampPost,
   createGoal,
