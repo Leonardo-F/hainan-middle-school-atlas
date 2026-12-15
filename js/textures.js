@@ -595,7 +595,7 @@ function facadeTexture(renderer, options = {}) {
   maskCtx.fillStyle = '#000';
   maskCtx.fillRect(0, 0, pxW, pxH);
 
-  const baseH = pxH * (style === 'historic' ? 0.16 : 0.075);
+  const baseH = pxH * (style === 'historic' ? 0.16 : style === 'junior' ? 0.09 : 0.075);
   const corniceH = pxH * 0.055;
   const usableH = pxH - baseH - corniceH;
   const floorH = usableH / floors;
@@ -642,6 +642,103 @@ function facadeTexture(renderer, options = {}) {
     }
     maskCtx.restore();
   };
+
+  if (style === 'junior') {
+    // 初中部：米色小方砖墙面 + 白框洞口窗。参考 2026 年报到与中考现场照片：
+    // 墙面满铺浅米色方砖，窗为成排的矩形洞口窗，白色窗框、深色玻璃，
+    // 层间以浅色腰线分隔；不做连续玻璃幕墙与竖向装饰翅片。
+    const tileW = pxW / Math.max(1, width / 0.32);
+    const tileH = pxH / Math.max(1, height / 0.32);
+    const tileGrid = (x0, y0, w, h, line) => {
+      for (let y = y0; y < y0 + h; y += tileH) {
+        for (let x = x0; x < x0 + w; x += tileW) {
+          const roll = random();
+          if (roll < 0.16) {
+            ctx.fillStyle = roll < 0.08 ? 'rgba(255,252,240,.20)' : 'rgba(148,128,92,.10)';
+            ctx.fillRect(x + 1, y + 1, Math.max(1, tileW - 1), Math.max(1, tileH - 1));
+          }
+        }
+      }
+      ctx.strokeStyle = line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = x0 + tileW; x < x0 + w - 0.5; x += tileW) {
+        const px = Math.round(x) + 0.5;
+        ctx.moveTo(px, y0);
+        ctx.lineTo(px, y0 + h);
+      }
+      for (let y = y0 + tileH; y < y0 + h - 0.5; y += tileH) {
+        const py = Math.round(y) + 0.5;
+        ctx.moveTo(x0, py);
+        ctx.lineTo(x0 + w, py);
+      }
+      ctx.stroke();
+    };
+    const wallBottom = pxH - baseH;
+    tileGrid(0, corniceH, pxW, wallBottom - corniceH, 'rgba(128,108,78,.19)');
+    // 檐下暖色腰线（照片中屋顶下方的浅黄米色带）。
+    const bandH = Math.max(4, pxH * 0.024);
+    ctx.fillStyle = 'rgba(224,201,148,.58)';
+    ctx.fillRect(0, corniceH, pxW, bandH);
+    ctx.fillStyle = 'rgba(110,90,62,.22)';
+    ctx.fillRect(0, corniceH + bandH, pxW, 2);
+    // 底层墙裙：浅灰米色面砖，与上部米色墙身区分。
+    ctx.fillStyle = '#c8b99d';
+    ctx.fillRect(0, wallBottom, pxW, baseH);
+    tileGrid(0, wallBottom, pxW, baseH, 'rgba(92,80,58,.26)');
+    ctx.fillStyle = 'rgba(74,62,44,.30)';
+    ctx.fillRect(0, wallBottom - 2, pxW, 3);
+
+    for (let floor = 0; floor < floors; floor += 1) {
+      const rowTop = corniceH + floor * floorH;
+      const y = rowTop + floorH * 0.24;
+      const h = floorH * 0.53;
+      if (floor > 0) {
+        // 层间浅色腰线，压住上下两排窗之间的砖缝。
+        const stringH = Math.max(3, pxH * 0.011);
+        ctx.fillStyle = 'rgba(250,244,228,.62)';
+        ctx.fillRect(0, rowTop - stringH * 0.5, pxW, stringH);
+        ctx.fillStyle = 'rgba(110,92,64,.18)';
+        ctx.fillRect(0, rowTop + stringH * 0.5 - 1, pxW, 2);
+      }
+      for (let bay = 0; bay < bays; bay += 1) {
+        // 每五开间收窄一扇，避免整排完全机械。
+        const narrow = bays >= 6 && bay % 5 === 4;
+        const x = bay * bayW + bayW * (narrow ? 0.30 : 0.14);
+        const w = bayW * (narrow ? 0.40 : 0.72);
+        const inset = Math.max(2, Math.min(4, bayW * 0.05));
+        // 洞口阴影与白色窗框。
+        ctx.fillStyle = 'rgba(64,52,36,.20)';
+        ctx.fillRect(x - 3, y - 2, w + 8, h + 9);
+        ctx.fillStyle = frame;
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = glass;
+        ctx.fillRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+        const paneGrad = ctx.createLinearGradient(0, y, 0, y + h);
+        paneGrad.addColorStop(0, 'rgba(178,201,190,.40)');
+        paneGrad.addColorStop(0.46, 'rgba(76,108,94,.12)');
+        paneGrad.addColorStop(1, 'rgba(9,25,21,.34)');
+        ctx.fillStyle = paneGrad;
+        ctx.fillRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+        // 白色竖梃与上亮子。
+        ctx.fillStyle = frame;
+        const panes = narrow ? 2 : 4;
+        for (let k = 1; k < panes; k += 1) {
+          ctx.fillRect(x + (w * k) / panes - 1, y + inset, 2, h - inset * 2);
+        }
+        ctx.fillRect(x + inset, y + h * 0.3, w - inset * 2, 2);
+        // 窗台压顶。
+        const sillH = Math.max(3, pxH * 0.012);
+        ctx.fillStyle = '#efe8d5';
+        ctx.fillRect(x - 4, y + h, w + 8, sillH);
+        ctx.fillStyle = 'rgba(94,78,54,.24)';
+        ctx.fillRect(x - 4, y + h + sillH, w + 8, 2);
+        if (random() > 0.38) {
+          drawLit(x + inset + 1, y + inset + 1, w - inset * 2 - 2, h - inset * 2 - 2, false, 0.46 + random() * 0.3);
+        }
+      }
+    }
+  }
 
   if (style === 'modern') {
     for (let floor = 0; floor < floors; floor += 1) {

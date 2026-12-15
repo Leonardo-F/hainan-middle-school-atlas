@@ -10,8 +10,8 @@ Explore the senior and junior divisions of the Fucheng campus in an interactive 
 
 - **Explore the campus.** Switch between senior, junior and combined views. Open the map, landmark notes and reference photographs.
 - **See campus life.** Change the weather and time, start a guided tour, visit interiors or meet Haibai. Student views and the campus film use the senior division.
-- **Play the Fucheng Photo Album.** Follow map clues, compose three photos in the 3D scene and download your album. [Game guide](game/README.md)
-- **Contribute a correction.** Preview building changes and spatial conflicts, then export a JSON patch for review. [Editor guide](docs/editor.md)
+- **Play the Fucheng Photo Album.** Follow map clues, compose three photos in the 3D scene and download your album. The panel docks beside the scene while the atlas stays in view. [Game guide](game/README.md)
+- **Contribute a correction.** Preview building changes and spatial conflicts, then export a JSON patch for review. The editor shares the atlas grade switch, index and camera, and restores the previous state on exit. [Editor guide](docs/editor.md)
 
 Open `hainan-middle-school.html` directly to explore offline. Deep links include `?part=junior&spot=junior-teaching`, `?part=both`, `?game=1` and `?editor=1`.
 

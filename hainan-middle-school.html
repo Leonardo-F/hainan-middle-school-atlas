@@ -5499,7 +5499,9 @@ body.is-photo-viewer .cursor {
   display: none;
 }
 
-/* Full-screen working modes retain the same WebGL canvas and paper palette. */
+/* Working modes dock the tool panel into the normal atlas shell: the stage
+   becomes a grid (scene viewport + panel) while the header and left narrative
+   stay in place. Only HUD controls that would overlap the panel are hidden. */
 /* Local tools share the range switcher's row where space permits. */
 .stage-navigation { display: flex; flex-wrap: wrap; gap: 0 7px; }
 .stage-tools { background: var(--paper); }
@@ -5507,34 +5509,48 @@ body.is-photo-viewer .cursor {
 #filmButton[hidden], #studentButton[hidden] { display: none !important; }
 html.has-campus-mode { overflow: hidden; }
 .has-campus-mode .stage {
-  position: fixed;
-  inset: 0;
-  z-index: 45;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(310px, 390px);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 34%, 380px);
   grid-template-rows: minmax(0, 1fr);
   gap: 0;
-  margin: 0;
-  width: auto;
-  height: auto;
-  min-height: 0;
-  max-height: none;
-  border: 0;
-  border-radius: 0;
-  transform: none;
-  transition: none;
 }
 .has-campus-mode .stage::before, .has-campus-mode .stage::after,
-.has-campus-mode .stage > :not(.stage__viewport, .campus-mode),
-.has-campus-mode .stage__viewport > :not(#scene, .postcard-frame) { display: none; }
-.has-campus-mode .stage__viewport { position: relative; min-height: 0; }
+.has-campus-mode .stage > :is(.stage-meta, .stage-rail, .command-dock, .pet-panel,
+  .pet-recall, .light-panel, .map-panel, .stage-foot, .student-pick-hint,
+  .student-view, .film),
+.has-campus-mode .stage__viewport > .markers,
+.has-campus-mode .stage-tools { display: none; }
+.has-campus-mode .stage__viewport {
+  position: relative;
+  inset: auto;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.has-campus-mode .campus-mode {
+  position: relative;
+  z-index: 20;
+  grid-column: 2;
+  grid-row: 1;
+}
+/* The left narrative stays live; when a spot plate was already open the index
+   remains visible above it instead of disappearing behind the tool mode. */
+@media (min-width: 901px) {
+  html.has-campus-mode .app.is-panel-open .index { display: block; }
+  .has-campus-mode .stage-title {
+    top: 18px;
+    left: 20px;
+    max-width: calc(100% - clamp(300px, 34%, 380px) - 36px);
+  }
+}
 .campus-mode {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   min-width: 0;
   min-height: 0;
-  padding: clamp(12px, 2vw, 24px);
+  padding: 0 clamp(12px, 1.8vw, 22px) clamp(12px, 1.8vw, 22px);
   border-inline-start: 1px solid #c7b698;
   background: #f5eddd;
   color: #28382d;
@@ -5547,8 +5563,16 @@ html.has-campus-mode { overflow: hidden; }
   justify-content: space-between;
   gap: 8px;
 }
-.campus-mode h2 { margin: 0; font-size: clamp(18px, 3vw, 26px); }
-.campus-mode h3 { margin: 14px 0 5px; font-size: 19px; }
+.campus-mode > header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-top: clamp(12px, 1.8vw, 22px);
+  padding-bottom: 8px;
+  background: #f5eddd;
+}
+.campus-mode h2 { margin: 0; font-size: clamp(18px, 1.6vw, 22px); }
+.campus-mode h3 { margin: 14px 0 5px; font-size: 18px; }
 .campus-mode p { margin: 8px 0; }
 .campus-mode button, .campus-mode__import {
   min-height: 38px;
@@ -5600,13 +5624,70 @@ html.has-campus-mode { overflow: hidden; }
 .postcard-frame::before { content: ''; position: absolute; inset: 14% 12%; border: 2px dashed #fff9e4; border-radius: 4px; box-shadow: 0 0 0 1px #273b30; }
 .postcard-frame.is-aligned::before { border-style: solid; border-color: #e9ffca; }
 .postcard-frame i { position: absolute; width: 12px; height: 12px; border: 2px solid #fff8eb; background: #526b48; border-radius: 50%; transform: translate(-50%, -50%); }
-@media (max-width: 680px) and (orientation: portrait) {
-  .has-campus-mode .stage { grid-template-columns: 1fr; grid-template-rows: minmax(210px, 44dvh) minmax(0, 1fr); }
-  .campus-mode { border-inline-start: 0; border-top: 1px solid #c7b698; }
-}
 @media (pointer: coarse) {
   .campus-mode button, .stage-tools button { min-height: 44px; }
   .stage-tools button { padding: 2px 9px; }
+}
+
+/* Phones keep the site header visible while working: the tool owns the space
+   below it, with the panel below the scene on portrait and docked to the right
+   in landscape (the desktop split). */
+@media (max-width: 900px) {
+  html.has-campus-mode,
+  html.has-campus-mode body { overflow: hidden; }
+
+  html.has-campus-mode .app {
+    height: 100svh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  html.has-campus-mode .site-header { flex: 0 0 auto; }
+
+  html.has-campus-mode .narrative,
+  html.has-campus-mode .site-footer { display: none; }
+
+  html.has-campus-mode .workspace {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px 12px calc(10px + var(--safe-bottom));
+  }
+
+  html.has-campus-mode .stage {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 38%, 360px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  html.has-campus-mode .stage-title { top: 12px; left: 12px; }
+}
+
+@media (max-width: 680px) and (orientation: portrait) {
+  html.has-campus-mode .stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(210px, 42svh) minmax(0, 1fr);
+  }
+
+  html.has-campus-mode .stage__viewport { grid-column: 1; grid-row: 1; }
+
+  html.has-campus-mode .campus-mode {
+    grid-column: 1;
+    grid-row: 2;
+    border-inline-start: 0;
+    border-top: 1px solid #c7b698;
+  }
+
+  html.has-campus-mode .stage-title {
+    top: 12px;
+    left: 12px;
+    max-width: calc(100% - 24px);
+  }
 }
 
 /* Portrait atlas: the map gets its own interactive rectangle. Controls are
@@ -48049,33 +48130,42 @@ void main() {
 	// the school wall, so they are deliberately not part of the campus model.
 	//
 	// 楼名来自 2021 年 CSP-J/S 海南省考点平面图（CCF NOI 官网），位置按卫星影像对照。
+	// 考点图在初中部列出：初中部教学区（两处）、办公楼、实验楼、学生宿舍、第二食堂。
+	// 三栋深色坡屋顶条形楼（…484 / …482 / …481）位于考点图所示宿舍与食堂一侧，
+	// 但图面为示意，无法把「学生宿舍」「第二食堂」与其中某一栋一一对应，故用途仍标注待核。
+	const JUNIOR_ANNEX_NOTE =
+	  '2021 年考点图在初中部靠通道一侧另标「学生宿舍」「第二食堂」；本楼是三栋深色坡屋顶条形楼之一，' +
+	  '是否即学生宿舍、第二食堂或其他附属用房，待实景核对。';
 	const BUILDING_LONLAT = [
 	  {
 	    id: 'teaching', name: '初中部教学区', osm: 1444498478, storeys: 5, roof: 'flat',
-	    note: '南北教学翼与两侧连廊围合中庭，南向立面见 2026 年中考报道。',
+	    note: '2021 年考点图标为「初中部教学区」（两处）。南北教学翼与两侧连廊围合中庭；首层架空柱廊、米色小方砖立面、檐下校训与中庭白色石雕见 2026 年中考及新生报到照片，五层为按图推定。',
 	    points: [[110.3394592, 19.9952134], [110.3400734, 19.9955511], [110.3403495, 19.9951077], [110.3397353, 19.9947699]]
 	  },
 	  {
 	    id: 'lab', name: '实验楼', osm: 1444498483, storeys: 4, roof: 'flat',
-	    note: '考点图标注「实验楼」，四楼设机房；层数按考点通知与实际高度推定。',
+	    note: '2021 年考点图标注「实验楼」，四楼设机房；层数按考点通知与实际高度推定。',
 	    points: [[110.3401190, 19.9958359], [110.3404275, 19.9960048], [110.3405362, 19.9958294], [110.3402278, 19.9956605]]
 	  },
 	  {
 	    id: 'office', name: '办公楼', osm: 1444498493, storeys: 4, roof: 'flat',
-	    note: '考点图标注「办公楼」。OSM 楼角与校界不一致，三维体量向校内调整，层数为估绘。',
+	    note: '2021 年考点图标注「办公楼」。OSM 楼角与校界不一致，三维体量向校内调整，层数为估绘。',
 	    modelOffset: [3, 4],
 	    points: [[110.3394404, 19.9955536], [110.3399393, 19.9959418], [110.3400018, 19.9958708], [110.3395029, 19.9954827]]
 	  },
 	  {
 	    id: 'block-north', name: '教学附属楼（北）', osm: 1444498484, storeys: 3, roof: 'pitched',
+	    note: JUNIOR_ANNEX_NOTE,
 	    points: [[110.3402826, 19.9955184], [110.3406206, 19.9957024], [110.3406773, 19.9956104], [110.3403393, 19.9954264]]
 	  },
 	  {
 	    id: 'block-east', name: '教学附属楼（东）', osm: 1444498482, storeys: 3, roof: 'pitched',
+	    note: JUNIOR_ANNEX_NOTE,
 	    points: [[110.3405777, 19.9950974], [110.3408647, 19.9952587], [110.3409263, 19.9951619], [110.3406393, 19.9950005]]
 	  },
 	  {
 	    id: 'block-south', name: '教学附属楼（东南）', osm: 1444498481, storeys: 3, roof: 'pitched',
+	    note: JUNIOR_ANNEX_NOTE,
 	    points: [[110.3404409, 19.9953041], [110.3407413, 19.9954654], [110.3408015, 19.9953663], [110.3405011, 19.9952050]]
 	  }
 	];
@@ -48203,6 +48293,22 @@ void main() {
 	const juniorArrivalGuide = {
 	  label: '海南中学 2026 级初一入学指南（海口本地宝转载）',
 	  url: 'https://haikou.bendibao.com/news/2026824/84871.shtm'
+	};
+	const juniorGateDonation = {
+	  label: '海南中学官网：【2013感动海中人物奖】许书新（捐建初中部校门与围墙）',
+	  url: 'https://www.haizhong.cn/eportal/ui?pageId=db1485012de84281993fd96f0c31e340&articleKey=61e2363dd40e49f09935ec9d26f2e80e&columnId=d59138bf276547b798d94379ae4ce06d'
+	};
+	const juniorExamPlan = {
+	  label: '中国计算机学会 2021 年考点平面图：府城初、高中部及当年通道示意',
+	  url: 'https://noi.ccf.org.cn/gs/xw/hn/2021-10-22/745653.shtml'
+	};
+	const juniorSchoolCharter = {
+	  label: '海南中学学校章程：校训「尚德、睿智、唯实、创新」',
+	  url: 'https://www.haizhong.cn/eportal/ui?pageId=db1485012de84281993fd96f0c31e340&articleKey=f0f8f90020884bd1a546b590d86747d5&columnId=bb39a64e6d4445d988a5f58de947ff9c'
+	};
+	const juniorImagery = {
+	  label: 'Esri World Imagery：府城初中部田径场、活动带与坡屋顶附属楼影像',
+	  url: 'https://doc.arcgis.com/en/data-appliance/latest/imagery-elevation/world-imagery.htm'
 	};
 
 	/* ------------------------------------------------------------------ */
@@ -48845,12 +48951,14 @@ void main() {
 	    map: JUNIOR_SITE.center,
 	    diagram: 'junior',
 	    summary: '初中部在高中部西南侧，主入口朝向高登西街。',
-	    description: '从临街题字墙进入，前方是教学楼与中庭，田径场在教学楼西侧。校界与建筑轮廓综合公开地图、影像与 2021 年考点图。两区总览中的「高初中通道」取意于历史考点图，轴线为示意，实际走向与通行现状待核实。',
+	    description: '从临街题字墙进入，前方是教学楼与中庭，田径场在教学楼西侧。校界与建筑轮廓综合公开地图、影像与 2021 年考点图；考点图在初中部列出两处「初中部教学区」、办公楼、实验楼、学生宿舍与第二食堂。两区总览中的「高初中通道」取意于历史考点图，轴线为示意，实际走向与通行现状待核实。',
 	    facts: [
 	      ['位置', '高中部西南侧'],
 	      ['参观节点', '初中部大门 · 教学楼与中庭 · 田径场'],
-	      ['待核实', '楼层、附属楼用途、跑道道数与通道现状']
-	    ]
+	      ['2021 考点图', '初中部教学区（两处）· 办公楼 · 实验楼 · 学生宿舍 · 第二食堂'],
+	      ['待核实', '各楼层数、三栋坡屋顶附属楼与宿舍/第二食堂的对应关系、跑道道数与通道现状']
+	    ],
+	    references: [juniorExamPlan, juniorArrivalPhotos, juniorExamPhotos, juniorImagery]
 	  },
 	  {
 	    id: 'junior-gate',
@@ -48866,13 +48974,15 @@ void main() {
 	    },
 	    map: JUNIOR_GATE.point,
 	    diagram: 'junior',
-	    summary: '浅色石墙上的红色校名沿高登西街展开，旁边是伸缩门。',
-	    description: '2026 年中考现场照片可辨认低矮的浅色题字墙和右侧门卫房。模型依据卫星影像把入口对准教学楼前的铺装广场，并用伸缩门、墙帽和柱墩表现临街界面。',
+	    summary: '临街浅色照壁上的红字「夢中南海」，旁边是伸缩门与门卫房。',
+	    description: '校门与围墙于 2013 年由 66 届校友许书新个人全资捐建，配合高登西街规划改造重建（海南中学官网报道）。2026 年中考与报到照片可辨认低矮的浅色题字墙、右侧门卫房与伸缩门；本模型所建照壁从校园一侧看题「夢中南海」，与 1988 年高中部老校门额题一致。2026 年中考现场照片里另有一处高石墙题「學中南海」，与本模型所建的低矮照壁不是同一处。模型依据卫星影像把入口对准教学楼前的铺装广场，并用伸缩门、墙帽和柱墩表现临街界面。',
 	    facts: [
 	      ['入口', '高登西街'],
+	      ['题字', '照壁「夢中南海」'],
+	      ['沿革', '2013 年 66 届校友许书新捐建校门与围墙'],
 	      ['尺寸', '由影像估绘']
 	    ],
-	    references: [juniorExamPhotos]
+	    references: [juniorExamPhotos, juniorGateDonation, juniorExamPlan]
 	  },
 	  {
 	    id: 'junior-teaching',
@@ -48888,13 +48998,15 @@ void main() {
 	    },
 	    map: [juniorTeachingX, juniorTeachingZ],
 	    diagram: 'junior',
-	    summary: '两排教学翼围合中庭，首层柱廊通向院内。',
-	    description: '2026 年报到照片可见开放的首层柱廊、浅米色面砖、铺装与绿化。中考报道拍到了临街一翼两处出屋面的梯间体量。模型依据这些照片细化立面，以卫星影像约束教学翼、连廊和庭院的相对位置。',
+	    summary: '两排教学翼围合中庭，首层架空柱廊通向院内，檐下红字校训「尚德 睿智 唯实 创新」。',
+	    description: '2026 年报到与中考照片可见开放的首层柱廊、米色小方砖柱与墙面、白色井格梁、白框洞口窗，以及临街一翼两处出屋面的梯间体量；檐下红字为校训「尚德、睿智、唯实、创新」。报到照片还拍到中庭草坪上的白色抽象石雕与深绿色石座（基座铭文仅局部可辨「向桂……」，全称与作者待核）。模型依据这些照片细化立面与庭院，以卫星影像约束教学翼、连廊和庭院的相对位置。',
 	    facts: [
 	      ['公开资料', '2026 年初一注册地点为教学楼一楼中庭'],
-	      ['待核实', '各翼的准确层数及连廊尺寸']
+	      ['校训', '尚德 · 睿智 · 唯实 · 创新（檐下红字）'],
+	      ['中庭', '白色抽象石雕 · 深绿色石座；基座铭文仅局部可辨'],
+	      ['待核实', '各翼的准确层数、连廊尺寸及石雕名称与作者']
 	    ],
-	    references: [juniorArrivalPhotos, juniorArrivalGuide]
+	    references: [juniorArrivalPhotos, juniorExamPhotos, juniorArrivalGuide, juniorSchoolCharter]
 	  },
 	  {
 	    id: 'junior-field',
@@ -48910,12 +49022,14 @@ void main() {
 	    },
 	    map: JUNIOR_TRACK.center,
 	    diagram: 'junior',
-	    summary: '绿色内场、红色跑道和东侧独立的青绿色活动带。',
-	    description: '田径场位于初中部西侧。用 OSM 足球场轮廓绘制绿色内场，按卫星影像重画红色外圈及旁边的狭长活动带。跑道分道数与活动带的场线仍待核实。',
+	    summary: '绿色内场、红色跑道和东侧带涂装圆环的青绿色活动带。',
+	    description: '田径场位于初中部西侧。用 OSM 足球场轮廓绘制绿色内场，按卫星影像重画红色外圈及旁边带涂装圆环的狭长青绿色活动带；分道线与两端球门为示意性补充，跑道实际道数与活动带图案仍待核实。',
 	    facts: [
 	      ['跑道外包', '约 109 m × 53 m，影像估绘'],
+	      ['场地标线', '分道线、起终点线与球门为示意，道数待核'],
 	      ['数据', 'OpenStreetMap · Esri World Imagery']
-	    ]
+	    ],
+	    references: [juniorImagery]
 	  }
 	];
 
@@ -48942,13 +49056,13 @@ void main() {
 	    label: 'OpenStreetMap：府城初中部边界及周边街道（ODbL）',
 	    url: 'https://www.openstreetmap.org/way/1013477322'
 	  },
-	  {
-	    label: '中国计算机学会 2021 年考点平面图：府城初、高中部及当年通道示意',
-	    url: 'https://noi.ccf.org.cn/gs/xw/hn/2021-10-22/745653.shtml'
-	  },
+	  juniorExamPlan,
 	  juniorExamPhotos,
 	  juniorArrivalPhotos,
 	  juniorArrivalGuide,
+	  juniorGateDonation,
+	  juniorSchoolCharter,
+	  juniorImagery,
 	  {
 	    label: '海南日报：《一所中学的一个世纪 百年海中恰芳华》，2023-10-30',
 	    url: 'https://www.hinews.cn/news/system/2023/10/30/033065555.shtml'
@@ -49110,6 +49224,9 @@ void main() {
 	function juniorMassing(building) {
 	  const { length, depth, angle, center } = building.obb;
 	  if (building.id !== 'teaching') return [orientedBox(center, length, depth, angle)];
+	  // 教学区在 OSM 中是一个围合中庭的整块轮廓；2021 年考点图画成两处「初中部教学区」，
+	  // 2026 年照片可见南北两排教学翼、两侧连廊与首层架空柱廊。这里把整块轮廓拆成
+	  // 两翼 + 两条连廊 + 两处临街梯间，作为体量估算，不是测绘分栋。
 	  const model = juniorTeachingLayout(length, depth);
 	  const boxAt = (x, z, w, d) => orientedBox([
 	    center[0] + x * Math.cos(angle) - z * Math.sin(angle),
@@ -49155,6 +49272,9 @@ void main() {
 	const gateInner = JUNIOR_GATE.point.map((p, i) => p + JUNIOR_GATE.entryOffset * alongGate[i]
 	  + (plazaEntrance[i] - p) * 0.2);
 	const JUNIOR_ROADS = {
+	  // 校道为影像估绘：fieldWalk 自校门广场经活动带通往田径场，entrance 连接校门与入口铺装。
+	  // 三栋坡屋顶附属楼（block-north / block-south / block-east）的用途仅 2021 年考点图给出
+	  // 「学生宿舍」「第二食堂」等名称，对应关系待核，详见 js/fucheng-districts.js 的楼栋说明。
 	  fieldWalk: { id: 'junior-field-walk', pts: [[-121, 185], [-144, 191], [-157, 190], [-166, 175], [-172, 159], [-181, 153], [-198, 148]], width: 2.2 },
 	  entrance: { id: 'junior-entrance', pts: [gateInner, plazaEntrance], width: 4.6 }
 	};
@@ -50454,7 +50574,7 @@ void main() {
 	  maskCtx.fillStyle = '#000';
 	  maskCtx.fillRect(0, 0, pxW, pxH);
 
-	  const baseH = pxH * (style === 'historic' ? 0.16 : 0.075);
+	  const baseH = pxH * (style === 'historic' ? 0.16 : style === 'junior' ? 0.09 : 0.075);
 	  const corniceH = pxH * 0.055;
 	  const usableH = pxH - baseH - corniceH;
 	  const floorH = usableH / floors;
@@ -50501,6 +50621,103 @@ void main() {
 	    }
 	    maskCtx.restore();
 	  };
+
+	  if (style === 'junior') {
+	    // 初中部：米色小方砖墙面 + 白框洞口窗。参考 2026 年报到与中考现场照片：
+	    // 墙面满铺浅米色方砖，窗为成排的矩形洞口窗，白色窗框、深色玻璃，
+	    // 层间以浅色腰线分隔；不做连续玻璃幕墙与竖向装饰翅片。
+	    const tileW = pxW / Math.max(1, width / 0.32);
+	    const tileH = pxH / Math.max(1, height / 0.32);
+	    const tileGrid = (x0, y0, w, h, line) => {
+	      for (let y = y0; y < y0 + h; y += tileH) {
+	        for (let x = x0; x < x0 + w; x += tileW) {
+	          const roll = random();
+	          if (roll < 0.16) {
+	            ctx.fillStyle = roll < 0.08 ? 'rgba(255,252,240,.20)' : 'rgba(148,128,92,.10)';
+	            ctx.fillRect(x + 1, y + 1, Math.max(1, tileW - 1), Math.max(1, tileH - 1));
+	          }
+	        }
+	      }
+	      ctx.strokeStyle = line;
+	      ctx.lineWidth = 1;
+	      ctx.beginPath();
+	      for (let x = x0 + tileW; x < x0 + w - 0.5; x += tileW) {
+	        const px = Math.round(x) + 0.5;
+	        ctx.moveTo(px, y0);
+	        ctx.lineTo(px, y0 + h);
+	      }
+	      for (let y = y0 + tileH; y < y0 + h - 0.5; y += tileH) {
+	        const py = Math.round(y) + 0.5;
+	        ctx.moveTo(x0, py);
+	        ctx.lineTo(x0 + w, py);
+	      }
+	      ctx.stroke();
+	    };
+	    const wallBottom = pxH - baseH;
+	    tileGrid(0, corniceH, pxW, wallBottom - corniceH, 'rgba(128,108,78,.19)');
+	    // 檐下暖色腰线（照片中屋顶下方的浅黄米色带）。
+	    const bandH = Math.max(4, pxH * 0.024);
+	    ctx.fillStyle = 'rgba(224,201,148,.58)';
+	    ctx.fillRect(0, corniceH, pxW, bandH);
+	    ctx.fillStyle = 'rgba(110,90,62,.22)';
+	    ctx.fillRect(0, corniceH + bandH, pxW, 2);
+	    // 底层墙裙：浅灰米色面砖，与上部米色墙身区分。
+	    ctx.fillStyle = '#c8b99d';
+	    ctx.fillRect(0, wallBottom, pxW, baseH);
+	    tileGrid(0, wallBottom, pxW, baseH, 'rgba(92,80,58,.26)');
+	    ctx.fillStyle = 'rgba(74,62,44,.30)';
+	    ctx.fillRect(0, wallBottom - 2, pxW, 3);
+
+	    for (let floor = 0; floor < floors; floor += 1) {
+	      const rowTop = corniceH + floor * floorH;
+	      const y = rowTop + floorH * 0.24;
+	      const h = floorH * 0.53;
+	      if (floor > 0) {
+	        // 层间浅色腰线，压住上下两排窗之间的砖缝。
+	        const stringH = Math.max(3, pxH * 0.011);
+	        ctx.fillStyle = 'rgba(250,244,228,.62)';
+	        ctx.fillRect(0, rowTop - stringH * 0.5, pxW, stringH);
+	        ctx.fillStyle = 'rgba(110,92,64,.18)';
+	        ctx.fillRect(0, rowTop + stringH * 0.5 - 1, pxW, 2);
+	      }
+	      for (let bay = 0; bay < bays; bay += 1) {
+	        // 每五开间收窄一扇，避免整排完全机械。
+	        const narrow = bays >= 6 && bay % 5 === 4;
+	        const x = bay * bayW + bayW * (narrow ? 0.30 : 0.14);
+	        const w = bayW * (narrow ? 0.40 : 0.72);
+	        const inset = Math.max(2, Math.min(4, bayW * 0.05));
+	        // 洞口阴影与白色窗框。
+	        ctx.fillStyle = 'rgba(64,52,36,.20)';
+	        ctx.fillRect(x - 3, y - 2, w + 8, h + 9);
+	        ctx.fillStyle = frame;
+	        ctx.fillRect(x, y, w, h);
+	        ctx.fillStyle = glass;
+	        ctx.fillRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+	        const paneGrad = ctx.createLinearGradient(0, y, 0, y + h);
+	        paneGrad.addColorStop(0, 'rgba(178,201,190,.40)');
+	        paneGrad.addColorStop(0.46, 'rgba(76,108,94,.12)');
+	        paneGrad.addColorStop(1, 'rgba(9,25,21,.34)');
+	        ctx.fillStyle = paneGrad;
+	        ctx.fillRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+	        // 白色竖梃与上亮子。
+	        ctx.fillStyle = frame;
+	        const panes = narrow ? 2 : 4;
+	        for (let k = 1; k < panes; k += 1) {
+	          ctx.fillRect(x + (w * k) / panes - 1, y + inset, 2, h - inset * 2);
+	        }
+	        ctx.fillRect(x + inset, y + h * 0.3, w - inset * 2, 2);
+	        // 窗台压顶。
+	        const sillH = Math.max(3, pxH * 0.012);
+	        ctx.fillStyle = '#efe8d5';
+	        ctx.fillRect(x - 4, y + h, w + 8, sillH);
+	        ctx.fillStyle = 'rgba(94,78,54,.24)';
+	        ctx.fillRect(x - 4, y + h + sillH, w + 8, 2);
+	        if (random() > 0.38) {
+	          drawLit(x + inset + 1, y + inset + 1, w - inset * 2 - 2, h - inset * 2 - 2, false, 0.46 + random() * 0.3);
+	        }
+	      }
+	    }
+	  }
 
 	  if (style === 'modern') {
 	    for (let floor = 0; floor < floors; floor += 1) {
@@ -57404,13 +57621,109 @@ void main() {
 	  junior.add(markSpot(base, 'junior', pickables));
 	  junior.add(footprintOutline(JUNIOR_SITE.outline, 0.042, M.courtLine));
 
-	  // 影像可见红色外圈与独立的青绿色活动带，分道线数量待实拍核对。
+	  // 红色外圈与独立的青绿色活动带按卫星影像估绘；分道数量与活动带图案仍待实拍核对。
 	  const sports = new Group();
 	  sports.add(flatPolygon(JUNIOR_TRACK.outline, trackGround, 0.052));
 	  sports.add(flatPolygon(JUNIOR_SITE.field, pitchGround, 0.064));
 	  sports.add(footprintOutline(JUNIOR_SITE.field, 0.072, M.courtLine));
 	  sports.add(flatPolygon(JUNIOR_SITE.activityStrip, activityGround, 0.055));
 	  sports.add(footprintOutline(JUNIOR_SITE.activityStrip, 0.066, M.courtLine));
+
+	  // 分道线：与跑道同心的体育场环线，位于红色跑道之上、绿色内场之下（内场会遮住多余部分）。
+	  // 画面按 4 条分道估绘，实际道数待核；另在靠活动带的直道上加一条起终点线。
+	  const { center: trackCenter, angle: trackAngle, straight: trackStraight, radius: trackRadius } = JUNIOR_TRACK;
+	  const trackCos = Math.cos(trackAngle);
+	  const trackSin = Math.sin(trackAngle);
+	  const trackWorld = (x, z) => [trackCenter[0] + x * trackCos - z * trackSin, trackCenter[1] + x * trackSin + z * trackCos];
+	  const stadiumLoop = (straight, radius) => {
+	    const points = [];
+	    const push = (x, z) => points.push(trackWorld(x, z));
+	    const segments = 20;
+	    for (let i = 0; i <= segments; i += 1) {
+	      const a = -Math.PI / 2 + (Math.PI * i) / segments;
+	      push(straight + Math.cos(a) * radius, Math.sin(a) * radius);
+	    }
+	    for (let i = 0; i <= segments; i += 1) {
+	      const a = Math.PI / 2 + (Math.PI * i) / segments;
+	      push(-straight + Math.cos(a) * radius, Math.sin(a) * radius);
+	    }
+	    return points;
+	  };
+	  const laneVerts = [];
+	  const addTrackLoop = (points, y) => {
+	    for (let i = 0; i < points.length; i += 1) {
+	      const a = points[i];
+	      const b = points[(i + 1) % points.length];
+	      laneVerts.push(new Vector3(a[0], y, a[1]), new Vector3(b[0], y, b[1]));
+	    }
+	  };
+	  for (const factor of [0.95, 0.90, 0.85]) {
+	    addTrackLoop(stadiumLoop(trackStraight * factor, trackRadius * factor), 0.058);
+	  }
+	  {
+	    const laneY = 0.058;
+	    const innerZ = -(trackRadius * 0.87);
+	    const [ax, az] = trackWorld(2.4, -(trackRadius - 0.1));
+	    const [bx, bz] = trackWorld(2.4, innerZ);
+	    laneVerts.push(new Vector3(ax, laneY, az), new Vector3(bx, laneY, bz));
+	  }
+	  sports.add(new LineSegments(
+	    new BufferGeometry().setFromPoints(laneVerts),
+	    new LineBasicMaterial({ color: 0xf4ead6, transparent: true, opacity: 0.6 })
+	  ));
+
+	  // 活动带涂装：沿青绿色活动带错落布置的浅色圆环，参考 Esri 影像中的环形图案。
+	  const strip = JUNIOR_SITE.activityStrip;
+	  const stripCenter = strip.reduce((sum, p) => [sum[0] + p[0] / strip.length, sum[1] + p[1] / strip.length], [0, 0]);
+	  const stripEdge = [strip[2][0] - strip[1][0], strip[2][1] - strip[1][1]];
+	  const stripEdgeLen = Math.hypot(stripEdge[0], stripEdge[1]);
+	  const stripAlong = [stripEdge[0] / stripEdgeLen, stripEdge[1] / stripEdgeLen];
+	  const stripAcross = [-stripAlong[1], stripAlong[0]];
+	  const ringMaterial = new MeshStandardMaterial({ color: 0xd6cdae, roughness: 0.96 });
+	  const addStripRing = (along, across, outer, inner) => {
+	    const ring = new Mesh(new RingGeometry(inner, outer, 20), ringMaterial);
+	    ring.rotation.x = -Math.PI / 2;
+	    ring.position.set(
+	      stripCenter[0] + stripAlong[0] * along + stripAcross[0] * across, 0.06,
+	      stripCenter[1] + stripAlong[1] * along + stripAcross[1] * across
+	    );
+	    ring.receiveShadow = true;
+	    sports.add(ring);
+	  };
+	  // 步道（JUNIOR_ROADS.fieldWalk）沿活动带中线穿过，圆环布置在步道两侧，避免被铺装压住。
+	  for (const [along, across, outer, inner] of [
+	    [-17.6, -2.55, 1.2, 0.93], [-9.2, 2.5, 0.98, 0.74], [-1, -2.6, 1.3, 1.0],
+	    [7.0, 2.55, 0.92, 0.7], [15.4, -2.45, 1.14, 0.88]
+	  ]) addStripRing(along, across, outer, inner);
+	  for (const [along, across, outer] of [[-13.4, 2.0, 0.44], [-4.9, -2, 0.38], [3.1, 2.05, 0.42], [11.4, -1.95, 0.36]]) {
+	    addStripRing(along, across, outer, outer * 0.68);
+	  }
+
+	  // 球门：按内场长轴两端各设一座白色门框，尺寸取 7.32 m × 2.5 m 的常规球门近似。
+	  const field = JUNIOR_SITE.field;
+	  const fieldCenter = field.reduce((sum, p) => [sum[0] + p[0] / field.length, sum[1] + p[1] / field.length], [0, 0]);
+	  const fieldAxis = [Math.cos(trackAngle), Math.sin(trackAngle)];
+	  const halfFieldLength = Math.max(...field.map(([x, z]) => Math.abs((x - fieldCenter[0]) * fieldAxis[0] + (z - fieldCenter[1]) * fieldAxis[1])));
+	  const goalMaterial = new MeshStandardMaterial({ color: 0xf3eee1, roughness: 0.55, metalness: 0.04 });
+	  const goalWidth = 3.66;
+	  const goalHeight = 1.28;
+	  for (const side of [-1, 1]) {
+	    const goal = new Group();
+	    const distance = halfFieldLength - 0.72;
+	    goal.position.set(fieldCenter[0] + fieldAxis[0] * distance * side, 0.066, fieldCenter[1] + fieldAxis[1] * distance * side);
+	    // 门框开口朝向场地中心：+1 端门背朝 +x，-1 端门背朝 -x。
+	    goal.rotation.y = -trackAngle + (side < 0 ? Math.PI : 0);
+	    const post = 0.085;
+	    const back = 0.62;
+	    for (const zSign of [-1, 1]) {
+	      placeBox(goal, post, goalHeight, post, goalMaterial, 0, 0, zSign * goalWidth / 2);
+	      placeBox(goal, post * 0.8, 0.62, post * 0.8, goalMaterial, back, 0, zSign * goalWidth / 2);
+	    }
+	    placeBox(goal, post, post, goalWidth + post * 2, goalMaterial, 0, goalHeight - post, 0);
+	    placeBox(goal, post * 0.8, post * 0.8, goalWidth + post * 2, goalMaterial, back, 0.62 - post * 0.8, 0);
+	    placeBox(goal, 0.07, 0.07, goalWidth + post * 2, goalMaterial, back, 0.02, 0);
+	    sports.add(goal);
+	  }
 	  junior.add(markSpot(sports, 'junior-field', pickables));
 
 	  /* ------------------------ 教学区与附属楼 ------------------------ */
@@ -57422,19 +57735,67 @@ void main() {
 	      facadeCache.set(key, M.facade({
 	        width, height, floors: storeys,
 	        bays: Math.min(26, Math.max(4, Math.round(width / 2.7))),
-	        style: 'modern',
-	        base: '#eee5d3', stone: '#cdbfa5', accent: '#8f5b45', glass: '#2c423a',
+	        style: 'junior',
+	        base: '#eee4cc', stone: '#d8c8a8', accent: '#a87852', glass: '#2f463d', frame: '#f5f0e2',
 	        seed
 	      }));
 	    }
 	    return facadeCache.get(key);
 	  };
+	  // 初中部坡屋顶：Esri 影像中三栋东侧条形楼为深褐/深灰瓦面，保持暗色，不用旧图库的红色屋顶。
+	  const juniorPitchedRoof = new MeshStandardMaterial({ color: 0x584a3d, roughness: 0.86, side: DoubleSide });
 	  const pitchedRoofMats = {
-	    ...M, roof: M.genericRoofs[1], roofEdge: M.stoneDark, roofRidge: M.stoneDark
+	    ...M, roof: juniorPitchedRoof, roofEdge: M.stoneDark, roofRidge: M.stoneDark
 	  };
 	  const juniorRoofDeck = new MeshStandardMaterial({ color: 0xd8d4c9, roughness: 0.92 });
-	  const tileColumn = new MeshStandardMaterial({ color: 0xd7c6a6, roughness: 0.87 });
 	  const towerWindow = new MeshStandardMaterial({ color: 0x3f4940, roughness: 0.6 });
+	  // 米色小方砖：柱、梯间与门廊的贴面，按面尺寸缩放 UV 以保持砖块尺度一致。
+	  const tileTexture = makeCanvasTexture(128, 128, (g, w, h) => {
+	    g.fillStyle = '#e9dfc8';
+	    g.fillRect(0, 0, w, h);
+	    const cells = [[0, 0, 1.05], [0.5, 0, 0.95], [0, 0.5, 0.97], [0.5, 0.5, 1.03]];
+	    for (const [cx, cy, shade] of cells) {
+	      const r = Math.min(255, Math.round(231 * shade + 6));
+	      g.fillStyle = `rgb(${r}, ${Math.min(255, r - 8)}, ${Math.round(r * 0.86)})`;
+	      g.fillRect(cx * w, cy * h, w / 2, h / 2);
+	    }
+	    g.strokeStyle = 'rgba(108, 90, 62, .46)';
+	    g.lineWidth = 2;
+	    for (const x of [0, w / 2, w]) {
+	      g.beginPath();
+	      g.moveTo(x, 0);
+	      g.lineTo(x, h);
+	      g.stroke();
+	    }
+	    for (const y of [0, h / 2, h]) {
+	      g.beginPath();
+	      g.moveTo(0, y);
+	      g.lineTo(w, y);
+	      g.stroke();
+	    }
+	    g.fillStyle = 'rgba(255, 252, 240, .20)';
+	    for (let i = 0; i < 64; i += 1) g.fillRect((i * 37) % w, (i * 23) % h, 2, 2);
+	  });
+	  tileTexture.wrapS = RepeatWrapping;
+	  tileTexture.wrapT = RepeatWrapping;
+	  const tileColumn = new MeshStandardMaterial({ map: tileTexture, color: 0xffffff, roughness: 0.82, metalness: 0.02 });
+	  // 贴图含 2×2 块方砖，UV 周期取 2 倍砖边长，使砖块在世界尺度上约 0.09 场景单位（≈18 cm）。
+	  const placeTiledBox = (parent, w, h, d, x, y, z, tile = 0.09) => {
+	    const mesh = placeBox(parent, w, h, d, tileColumn, x, y, z);
+	    const uv = mesh.geometry.attributes.uv;
+	    const period = tile * 2;
+	    // BoxGeometry 面序：+x, -x, +y, -y, +z, -z；每面 4 个顶点。
+	    const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+	    for (let face = 0; face < 6; face += 1) {
+	      const [fu, fv] = faces[face];
+	      for (let i = 0; i < 4; i += 1) {
+	        const index = face * 4 + i;
+	        uv.setXY(index, uv.getX(index) * (fu / period), uv.getY(index) * (fv / period));
+	      }
+	    }
+	    uv.needsUpdate = true;
+	    return mesh;
+	  };
 
 	  for (const building of JUNIOR_SITE.buildings) {
 	    const { length, depth, angle, center: pivot } = building.obb;
@@ -57472,18 +57833,29 @@ void main() {
 	    };
 
 	    if (building.id === 'teaching') {
-	      // 首层架空柱廊与浅色面砖参考 2026 年迎新照片。
+	      // 首层架空柱廊、米色小方砖柱与白色井格梁参考 2026 年报到与中考照片。
 	      const colonnade = (w, d, x, z) => {
 	        slab(w, d, x, z, true);
 	        flatRoof(w, d, x, z);
 	        placeBox(group, w, 0.16, d, M.plasterPale, x, FLOOR$1, z);
 	        const bays = Math.max(2, Math.round(w / 3.1));
+	        const colZ = d / 2 - 0.4;
+	        const beamY = FLOOR$1 - 0.16;
+	        // 白色井格梁：横梁对齐柱列，纵梁压住两排柱与中轴，梁底比楼板低 0.16。
+	        for (let i = 0; i <= bays; i += 1) {
+	          const colX = x + (w - 0.8) * (i / bays - 0.5);
+	          placeBox(group, 0.26, 0.16, d - 0.66, M.plasterPale, colX, beamY, z);
+	        }
 	        for (let i = 0; i <= bays; i += 1) {
 	          const colX = x + (w - 0.8) * (i / bays - 0.5);
 	          for (const edge of [-1, 1]) {
-	            placeBox(group, 0.43, FLOOR$1, 0.43, tileColumn, colX, 0.16, z + edge * (d / 2 - 0.4));
+	            placeTiledBox(group, 0.43, FLOOR$1, 0.43, colX, 0.16, z + edge * colZ);
 	          }
 	        }
+	        for (const edge of [-1, 1]) {
+	          placeBox(group, w - 0.66, 0.16, 0.26, M.plasterPale, x, beamY, z + edge * colZ);
+	        }
+	        placeBox(group, w - 0.66, 0.14, 0.2, M.plasterPale, x, beamY, z);
 	      };
 	      const { wingDepth: t, wingZ, spineX, connectorWidth, yardDepth } = juniorTeachingLayout(length, depth);
 	      colonnade(length, t, 0, -wingZ);
@@ -57491,7 +57863,7 @@ void main() {
 	      for (const x of [-spineX, spineX]) {
 	        colonnade(connectorWidth, yardDepth, x, 0);
 	        // 临街立面的双梯间与挑出屋顶的方框，见中考报道封面。
-	        placeBox(group, 2.6, height + 0.5, 2.4, tileColumn, x, 0.16, depth / 2 - 0.26);
+	        placeTiledBox(group, 2.6, height + 0.5, 2.4, x, 0.16, depth / 2 - 0.26);
 	        for (let floor = 1; floor < storeys; floor += 1) {
 	          for (const panelX of [-0.54, 0.54]) {
 	            placeBox(group, 0.43, FLOOR$1 * 0.68, 0.07, towerWindow,
@@ -57499,10 +57871,39 @@ void main() {
 	          }
 	        }
 	        for (const post of [-1.12, 1.12]) {
-	          placeBox(group, 0.3, 1.35, 0.4, tileColumn, x + post, height + 0.56, depth / 2 + 0.68);
+	          placeTiledBox(group, 0.3, 1.35, 0.4, x + post, height + 0.56, depth / 2 + 0.68);
 	        }
 	        placeBox(group, 2.6, 0.24, 1.8, M.plasterPale, x, height + 1.89, depth / 2 + 0.03);
 	      }
+	      // 檐下红字校训：尚德 睿智 唯实 创新，位于临街前翼三层与四层窗间墙（见 2026 年考点照片）。
+	      const mottoTexture = makeCanvasTexture(1024, 108, (g, w, h) => {
+	        g.clearRect(0, 0, w, h);
+	        g.fillStyle = '#b2382b';
+	        g.font = '700 84px "Songti SC", "STSong", "Noto Serif CJK SC", serif';
+	        g.textAlign = 'center';
+	        g.textBaseline = 'middle';
+	        const characters = [...'尚德睿智唯实创新'];
+	        const charW = 88;
+	        const pairGap = 36;
+	        const centers = [];
+	        let cursor = 0;
+	        characters.forEach((_, i) => {
+	          centers.push(cursor + charW / 2);
+	          cursor += charW;
+	          if (i % 2 === 1) cursor += pairGap;
+	        });
+	        const offset = (w - cursor) / 2;
+	        characters.forEach((character, i) => g.fillText(character, offset + centers[i], h / 2 + 5));
+	      });
+	      const mottoMaterial = new MeshStandardMaterial({
+	        map: mottoTexture, transparent: true, alphaTest: 0.02, depthWrite: false,
+	        roughness: 0.74, metalness: 0.01, side: DoubleSide,
+	        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+	      });
+	      const motto = plane(6.6, 0.72, mottoMaterial);
+	      motto.position.set(0, 5.68, depth / 2 + 0.035);
+	      group.add(motto);
+
 	      const yardWidth = spineX * 2 - connectorWidth;
 	      const yard = plane(yardWidth, yardDepth, M.plaza);
 	      yard.rotation.x = -Math.PI / 2;
@@ -57520,6 +57921,61 @@ void main() {
 	        tree.position.set(fx * yardWidth, 0.15, fz * yardDepth);
 	        group.add(tree);
 	      }
+	      // 中庭雕塑：2026 年迎新照片中的白色抽象石雕，置于深绿色弧面石座与浅色台阶上。
+	      // 基座铭文仅局部可辨「向桂……」，全称与作者待核，此处不刻字。
+	      const sculpture = new Group();
+	      sculpture.name = '中庭雕塑';
+	      const pedestalGreen = new MeshStandardMaterial({ color: 0x3d4f3f, roughness: 0.72, metalness: 0.06 });
+	      const pedestalTrim = new MeshStandardMaterial({ color: 0x7d8869, roughness: 0.88 });
+	      const marble = new MeshStandardMaterial({ color: 0xf1ede1, roughness: 0.56, metalness: 0.02 });
+	      const marbleShade = new MeshStandardMaterial({ color: 0xd7d2c1, roughness: 0.66 });
+	      const baseStep = new Mesh(new CylinderGeometry(1.18, 1.24, 0.1, 18), pedestalTrim);
+	      baseStep.scale.z = 0.72;
+	      baseStep.position.y = 0.05;
+	      baseStep.castShadow = true;
+	      baseStep.receiveShadow = true;
+	      sculpture.add(baseStep);
+	      const plinth = new Mesh(new CylinderGeometry(1.06, 1.12, 0.38, 18), pedestalGreen);
+	      plinth.scale.z = 0.72;
+	      plinth.position.y = 0.29;
+	      plinth.castShadow = true;
+	      plinth.receiveShadow = true;
+	      sculpture.add(plinth);
+	      // 主石：圆润的浪/云形，前侧叠一道弧形石脊，呼应照片中的白色弧面。
+	      const boulder = new Mesh(new SphereGeometry(0.58, 14, 10), marble);
+	      boulder.scale.set(1.22, 0.88, 0.78);
+	      boulder.position.set(-0.28, 0.98, 0);
+	      boulder.rotation.z = 0.22;
+	      boulder.castShadow = true;
+	      boulder.receiveShadow = true;
+	      sculpture.add(boulder);
+	      const crest = new Mesh(new SphereGeometry(0.46, 12, 8), marble);
+	      crest.scale.set(1.3, 0.38, 0.6);
+	      crest.position.set(0.04, 1.24, 0.12);
+	      crest.rotation.z = -0.38;
+	      crest.castShadow = true;
+	      sculpture.add(crest);
+	      const groove = new Mesh(new TorusGeometry(0.5, 0.028, 5, 16, Math.PI * 0.95), marbleShade);
+	      groove.position.set(-0.24, 1.02, 0.4);
+	      groove.rotation.set(0.12, 0.1, Math.PI * 0.62);
+	      sculpture.add(groove);
+	      // 高耸的抽象石峰：位于圆石之后，钝顶、略呈片状，呼应照片中数片竖向石形。
+	      for (const [px, pz, peakH, radius, tilt, spin] of [
+	        [-0.42, -0.36, 1.42, 0.24, 0.1, 0.3],
+	        [0.04, -0.5, 1.72, 0.22, -0.07, 0.8],
+	        [0.48, -0.32, 1.12, 0.18, -0.15, 0.2]
+	      ]) {
+	        const peak = new Mesh(new CylinderGeometry(0.06, radius, peakH, 6), marble);
+	        peak.scale.z = 0.82;
+	        peak.position.set(px, 0.48 + peakH / 2, pz);
+	        peak.rotation.z = tilt;
+	        peak.rotation.y = spin;
+	        peak.castShadow = true;
+	        sculpture.add(peak);
+	      }
+	      sculpture.position.set(-1.7, 0.145, 1.8);
+	      sculpture.rotation.y = 0.62;
+	      group.add(sculpture);
 	    } else {
 	      slab(length, depth, 0, 0);
 	      if (building.roof === 'pitched') {
@@ -57590,21 +58046,27 @@ void main() {
 	  for (const x of [signX - signWidth / 2 + 0.2, signX + signWidth / 2 - 0.2]) {
 	    placeBox(gateGroup, 0.39, signHeight + 0.16, 0.54, M.stoneLight, x, 0.04, 0.04);
 	  }
-	  const plaqueTex = makeCanvasTexture(640, 200, (g, w, h) => {
-	    g.fillStyle = '#ded3be';
+	  // 照壁红字：从左至右为「夢中南海」，与 1988 年高中部老校门额题一致（华图考点照片、2023 年校庆门额）。
+	  // 注：2026 年中考现场照片里另有一处高石墙题「學中南海」，与本模型所建的低矮照壁不是同一处。
+	  const plaqueTex = makeCanvasTexture(1024, 140, (g, w, h) => {
+	    g.fillStyle = '#e6dbc2';
 	    g.fillRect(0, 0, w, h);
-	    g.strokeStyle = '#c5b7a2';
-	    for (let x = w / 4; x < w; x += w / 4) {
-	      g.beginPath();
-	      g.moveTo(x, 0);
-	      g.lineTo(x, h);
-	      g.stroke();
-	    }
-	    g.fillStyle = '#8f392f';
-	    g.font = '700 95px "Songti SC", "STSong", serif';
+	    // 细石缝与四角压边，避免大面积纯色。
+	    g.strokeStyle = 'rgba(160, 140, 104, .26)';
+	    g.lineWidth = 2;
+	    g.strokeRect(5, 5, w - 10, h - 10);
+	    g.fillStyle = '#b2382b';
+	    g.font = '700 108px "Songti SC", "STSong", "Noto Serif CJK SC", serif';
 	    g.textAlign = 'center';
 	    g.textBaseline = 'middle';
-	    [...'學中南海'].forEach((character, i) => g.fillText(character, (i + 0.5) * w / 4, h / 2 + 3));
+	    [...'夢中南海'].forEach((character, i) => g.fillText(character, (i + 0.5) * w / 4 + 8, h / 2 + 6));
+	    // 左侧小印（照壁原物有题款与印章，此处仅示意）。
+	    g.fillStyle = '#a4372c';
+	    g.fillRect(34, h / 2 - 20, 22, 40);
+	    g.fillStyle = '#e6dbc2';
+	    g.fillRect(38, h / 2 - 15, 14, 4);
+	    g.fillRect(38, h / 2 - 4, 14, 4);
+	    g.fillRect(38, h / 2 + 7, 14, 4);
 	  });
 	  const plaque = plane(signWidth - 0.76, signHeight - 0.27, M.signMaterial(plaqueTex));
 	  plaque.position.set(signX, 0.87, 0.224);
@@ -63965,6 +64427,7 @@ void main() {
 	  let edited = false;
 	  let importRequest = 0;
 	  const selected = () => BUILDINGS_BY_ID.get(picker.value);
+	  const firstBuilding = (district) => buildings.find((b) => b.district === district) ?? buildings[0] ?? null;
 	  const status = (message) => { get('editorStatus').textContent = message; };
 
 	  function readForm(commit = false) {
@@ -64039,11 +64502,11 @@ void main() {
 	      : '正在预览仓库默认数据。');
 	  }
 
-	  function restore(next) {
+	  function restore(next, { focus = true } = {}) {
 	    draft = next;
 	    fillForm();
 	    render();
-	    focusBuilding();
+	    if (focus) focusBuilding();
 	  }
 
 	  picker.addEventListener('change', () => { commitDraft(); fillForm(); render(); focusBuilding(); });
@@ -64096,12 +64559,28 @@ void main() {
 	        }
 	        return group;
 	      }));
-	      picker.value = previous || 'senior:1165596682';
+	      const remembered = buildings.some((b) => b.id === previous) ? previous : '';
+	      picker.value = remembered || firstBuilding(view.currentDivision())?.id || '';
 	      if (!picker.value) picker.selectedIndex = 0;
 	      if (!buildings.length) return view.close();
-	      restore(draft);
+	      // Opening the editor should not move the visitor's camera; the picker
+	      // still starts on a useful building for the current division.
+	      restore(draft, { focus: false });
 	      if (edited) status(get('editorStatus').textContent + ' 草稿保留在当前页面。');
 	      picker.focus();
+	    },
+	    /** Follow a division change made from the atlas picker without moving the
+	        camera; only the picker selection and its preview form change. */
+	    onDivisionChange(part) {
+	      if (!buildings.length || !view.active('editor')) return;
+	      const current = selected();
+	      if (part === 'both' || current?.district === part) return;
+	      const next = firstBuilding(part);
+	      if (!next || next.id === picker.value) return;
+	      commitDraft();
+	      picker.value = next.id;
+	      fillForm();
+	      render();
 	    },
 	    close() { importRequest += 1; commitDraft(); view.preview({}); }
 	  };
@@ -64633,8 +65112,8 @@ void main() {
 	      drawMap();
 	      get('postcardResetConfirm').hidden = true;
 	      get('postcardLight').value = '';
-	      view.division('both');
-	      view.overview();
+	      // Keep the visitor's current camera and division: the game map covers
+	      // both divisions, and choosing a spot still navigates to it.
 	      setPhase('intro');
 	    },
 	    close() { frame.hidden = true; task = null; phase = 'intro'; },
@@ -68157,14 +68636,14 @@ void main() {
 	  const view = {
 	    active: (id) => workspaceMode?.name === id,
 	    close: closeWorkspaceMode,
-	    division: (part) => { campus.setDivision(part); workspaceMode.dirty = true; },
+	    division: (part) => syncModeDivision(part),
+	    currentDivision: () => division,
 	    orbit: (enabled) => { controls.enabled = enabled; },
 	    ids: () => campus.editableBuildingIds(),
 	    vegetation: () => campus.vegetation(),
 	    preview: (edits) => { campus.previewBuildings(edits); workspaceMode.dirty = true; },
 	    point: (position, target, fov) => setModeCamera({ position, target, fov }),
 	    camera: () => camera,
-	    overview: () => setModeCamera({ ...FUCHENG_VIEW, fov: designFov(FUCHENG_VIEW.fov) }),
 	    landmark: (spot) => setModeCamera(getSpotView(spot)),
 	    hour: (hour) => {
 	      campus.setTime(hour || state.hour);
@@ -68184,6 +68663,23 @@ void main() {
 	  $('#gameButton').addEventListener('click', () => openWorkspaceMode('game'));
 	}
 
+	/**
+	 * Change the visible division while a tool is open: buttons, index, map and
+	 * the 3D division stay in sync, but the camera is left where the visitor put
+	 * it. The editor (when active) switches its picker through onDivisionChange.
+	 */
+	function syncModeDivision(part) {
+	  if (!Object.hasOwn(divisionNames, part)) return;
+	  if (part !== division) {
+	    division = part;
+	    applyDivision();
+	    buildLandmarkIndex();
+	    drawMap();
+	    workspaceModes?.editor?.onDivisionChange?.(part);
+	  }
+	  if (workspaceMode) workspaceMode.dirty = true;
+	}
+
 	function setModeCamera({ position, target, fov }) {
 	  controls.target.fromArray(target);
 	  camera.position.fromArray(position);
@@ -68198,10 +68694,9 @@ void main() {
 	function openWorkspaceMode(name) {
 	  if (workspaceMode || state.coverOpen || state.switching || film?.isPlaying?.() || state.modalOpen) return;
 	  const panel = $(name === 'editor' ? '#editorPanel' : '#postcardPanel');
-	  const siblings = [$('.site-header'), $('.site-footer'), $('.narrative'), ...stageEl.children]
-	    .filter((el) => el && el !== panel && !el.classList.contains('stage__viewport'));
 	  workspaceMode = {
-	    name, panel, siblings, dirty: true, focused: document.activeElement, scroll: window.scrollY,
+	    name, panel, dirty: true, focused: document.activeElement, scroll: window.scrollY,
+	    division,
 	    position: camera.position.clone(), rotation: camera.quaternion.clone(),
 	    target: controls.target.clone(), fov: camera.fov, controlsEnabled: controls.enabled,
 	    damping: controls.enableDamping, pan: controls.enablePan, petSuppressed: pet?.isSuppressed()
@@ -68215,7 +68710,6 @@ void main() {
 	  app.classList.add('has-interacted');
 	  document.documentElement.classList.add('has-campus-mode');
 	  setModalCursor(true);
-	  for (const el of siblings) el.inert = true;
 	  controls.enableDamping = false;
 	  controls.enablePan = false;
 	  controls.enabled = true;
@@ -68227,7 +68721,7 @@ void main() {
 	  workspaceModes[name].open();
 	}
 
-	function closeWorkspaceMode() {
+	function closeWorkspaceMode({ restoreFocus = true } = {}) {
 	  if (!workspaceMode) return;
 	  const snapshot = workspaceMode;
 	  workspaceModes[snapshot.name].close();
@@ -68236,8 +68730,16 @@ void main() {
 	  snapshot.panel.hidden = true;
 	  document.documentElement.classList.remove('has-campus-mode');
 	  setModalCursor(false);
-	  for (const el of snapshot.siblings) el.inert = false;
-	  campus.setDivision(division);
+	  // Restore the atlas state the visitor had before opening the tool, including
+	  // the division (a picker selection inside the tool may have changed it).
+	  const divisionChanged = division !== snapshot.division;
+	  division = snapshot.division;
+	  if (divisionChanged) {
+	    applyDivision();
+	    buildLandmarkIndex();
+	    drawMap();
+	  }
+	  updateSceneHeading(activeLandmark());
 	  campus.setTime(state.hour);
 	  campus.setSelection(state.activeId);
 	  campus.setStudentPaused(state.studentPickMode);
@@ -68251,7 +68753,7 @@ void main() {
 	  camera.fov = snapshot.fov;
 	  resize();
 	  window.scrollTo({ top: snapshot.scroll, behavior: 'instant' });
-	  snapshot.focused?.focus({ preventScroll: true });
+	  if (restoreFocus) snapshot.focused?.focus({ preventScroll: true });
 	  if (state.tourActive) scheduleTourStep(division === 'junior' ? FUCHENG.districts.junior.tour : TOUR_ORDER);
 	  if (STILL) renderFrame(performance.now());
 	}
@@ -68396,7 +68898,13 @@ void main() {
 	  minimap.addEventListener('pointermove', handleMapHover);
 	  planMap?.addEventListener('click', handleMapClick);
 	  $$('[data-division]').forEach((button) =>
-	    button.addEventListener('click', () => showDivision(button.dataset.division))
+	    button.addEventListener('click', () => {
+	      // While a tool is open the division picker stays usable: switch the
+	      // visible division in place instead of closing the tool or flying the
+	      // camera back to the overview.
+	      if (workspaceMode) syncModeDivision(button.dataset.division);
+	      else showDivision(button.dataset.division);
+	    })
 	  );
 	  $('#planBoth')?.addEventListener('click', () => setPlanScope('both'));
 	  $('#planSenior')?.addEventListener('click', () => setPlanScope('senior'));
@@ -68419,6 +68927,17 @@ void main() {
 	  });
 
 	  window.addEventListener('keydown', handleKeyDown);
+
+	  // Header and narrative stay live while a tool is open. Closing the tool in
+	  // the capture phase lets the click's normal action (open a plate, open the
+	  // cover/about/map dialog, switch campus…) run immediately afterwards.
+	  document.addEventListener('click', (event) => {
+	    if (!workspaceMode) return;
+	    const target = event.target;
+	    if (target && typeof target.closest === 'function' && target.closest('.site-header, .narrative')) {
+	      closeWorkspaceMode({ restoreFocus: false });
+	    }
+	  }, true);
 
 	  document.addEventListener('pointermove', handleCustomCursor);
 	  document.addEventListener('pointerenter', () => cursorEl.classList.add('is-visible'));
@@ -68621,8 +69140,17 @@ void main() {
 	  closePhotoViewer();
 	  if (state.studentFollow) exitStudentView();
 	  exitLookMode();
-	  const spot = districtLandmarks().find((item) => item.id === id);
+	  const spot = LANDMARKS.find((item) => item.id === id);
 	  if (!spot) return;
+	  if (!spotInDivision(id)) {
+	    // Clicking a plate from the other division (for example from the index
+	    // right after a tool closes and restores its prior division) still opens
+	    // that plate; the visible division follows the plate.
+	    division = isJuniorSpot(id) ? 'junior' : 'senior';
+	    applyDivision();
+	    buildLandmarkIndex();
+	    drawMap();
+	  }
 	  if (film?.isPlaying?.()) stopFilm({ silent: true });
 	  if (!options.fromTour) stopTour();
 	  markInteracted();
@@ -68705,6 +69233,10 @@ void main() {
 	  if (sceneTitleEl) sceneTitleEl.textContent = spot ? spot.name : divisionNames[division];
 	  if (sceneEnEl) sceneEnEl.textContent = spot ? spot.en : campusEn;
 	  if (sceneKindEl) sceneKindEl.textContent = spot ? spot.kind : '自由探索';
+	}
+
+	function activeLandmark() {
+	  return state.activeId ? LANDMARKS.find((spot) => spot.id === state.activeId) ?? null : null;
 	}
 
 	/**

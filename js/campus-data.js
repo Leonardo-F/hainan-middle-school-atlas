@@ -28,6 +28,9 @@ export const SENIOR_OBSTACLES = [
 export function juniorMassing(building) {
   const { length, depth, angle, center } = building.obb;
   if (building.id !== 'teaching') return [orientedBox(center, length, depth, angle)];
+  // 教学区在 OSM 中是一个围合中庭的整块轮廓；2021 年考点图画成两处「初中部教学区」，
+  // 2026 年照片可见南北两排教学翼、两侧连廊与首层架空柱廊。这里把整块轮廓拆成
+  // 两翼 + 两条连廊 + 两处临街梯间，作为体量估算，不是测绘分栋。
   const model = juniorTeachingLayout(length, depth);
   const boxAt = (x, z, w, d) => orientedBox([
     center[0] + x * Math.cos(angle) - z * Math.sin(angle),
@@ -73,6 +76,9 @@ const alongGate = [Math.cos(JUNIOR_GATE.angle), Math.sin(JUNIOR_GATE.angle)];
 const gateInner = JUNIOR_GATE.point.map((p, i) => p + JUNIOR_GATE.entryOffset * alongGate[i]
   + (plazaEntrance[i] - p) * 0.2);
 export const JUNIOR_ROADS = {
+  // 校道为影像估绘：fieldWalk 自校门广场经活动带通往田径场，entrance 连接校门与入口铺装。
+  // 三栋坡屋顶附属楼（block-north / block-south / block-east）的用途仅 2021 年考点图给出
+  // 「学生宿舍」「第二食堂」等名称，对应关系待核，详见 js/fucheng-districts.js 的楼栋说明。
   fieldWalk: { id: 'junior-field-walk', pts: [[-121, 185], [-144, 191], [-157, 190], [-166, 175], [-172, 159], [-181, 153], [-198, 148]], width: 2.2 },
   entrance: { id: 'junior-entrance', pts: [gateInner, plazaEntrance], width: 4.6 }
 };

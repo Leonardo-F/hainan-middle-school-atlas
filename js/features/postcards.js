@@ -221,8 +221,8 @@ export function createPostcards(panel, view) {
       drawMap();
       get('postcardResetConfirm').hidden = true;
       get('postcardLight').value = '';
-      view.division('both');
-      view.overview();
+      // Keep the visitor's current camera and division: the game map covers
+      // both divisions, and choosing a spot still navigates to it.
       setPhase('intro');
     },
     close() { frame.hidden = true; task = null; phase = 'intro'; },

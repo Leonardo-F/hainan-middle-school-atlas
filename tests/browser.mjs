@@ -25,21 +25,145 @@ const state = (page) => page.evaluate(() => {
     position: camera.position.toArray(), target: controls.target.toArray(), campusHour: sceneApi.getTime(), ...renderer.info.memory
   };
 });
+const snapshot = (page) => page.evaluate(() => {
+  const { state, controls, camera } = window.__campusDebug;
+  return {
+    part: document.querySelector('#app').dataset.part,
+    spot: state.activeId,
+    title: document.querySelector('#sceneTitle').textContent,
+    picker: document.querySelector('#buildingPicker')?.value ?? null,
+    position: camera.position.toArray(),
+    target: controls.target.toArray()
+  };
+});
+const closeTo = (a, b, epsilon = 1e-4) => a.length === b.length && a.every((value, index) => Math.abs(value - b[index]) <= epsilon);
+const sameCamera = (a, b) => closeTo(a.position, b.position) && closeTo(a.target, b.target);
 
 async function layout(page) {
   await wait(page, () => {
+    const header = document.querySelector('.site-header');
+    const stage = document.querySelector('.stage');
     const panel = document.querySelector('.campus-mode:not([hidden])')?.getBoundingClientRect();
     const scene = document.querySelector('#scene').getBoundingClientRect();
-    return panel && panel.width >= 275 && panel.height >= 120 && panel.right <= innerWidth + 1
+    // The shell fades in after the loader; wait until the header and stage are
+    // actually opaque before asserting the tool stays inside the normal atlas.
+    return header && stage && Number(getComputedStyle(header).opacity) > 0.99
+      && Number(getComputedStyle(stage).opacity) > 0.99
+      && panel && panel.width >= 275 && panel.height >= 120 && panel.right <= innerWidth + 1
       && panel.bottom <= innerHeight + 1 && scene.width >= 140 && scene.height >= 130;
   });
+  const shell = await page.evaluate(() => {
+    const box = (selector) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return {
+        x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom,
+        display: style.display, visibility: style.visibility, opacity: Number(style.opacity)
+      };
+    };
+    const buttons = [...document.querySelectorAll('.stage-navigation .division-picker [data-division]')].map((button) => {
+      const rect = button.getBoundingClientRect();
+      return {
+        part: button.dataset.division, pressed: button.getAttribute('aria-pressed'),
+        x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom
+      };
+    });
+    return {
+      width: innerWidth, height: innerHeight,
+      portrait: matchMedia('(max-width: 680px) and (orientation: portrait)').matches,
+      wide: innerWidth > 900,
+      header: box('.site-header'), narrative: box('.narrative'), index: box('#index'),
+      stage: box('.stage'), scene: box('#scene'), panel: box('.campus-mode:not([hidden])'),
+      title: box('.stage-title'), division: box('.stage-navigation .division-picker'), tools: box('.stage-tools'),
+      buttons
+    };
+  });
+  const visible = (box) => box && box.display !== 'none' && box.visibility !== 'hidden' && box.opacity > 0.5 && box.width > 0 && box.height > 0;
+  assert(visible(shell.header), 'site header stays visible while a tool is open');
+  assert(shell.header.y >= -1 && shell.header.bottom <= shell.height + 1, 'site header stays inside the viewport');
+  assert(shell.stage.y >= shell.header.bottom - 1, 'the tool stage sits below the site header instead of covering it');
+  assert(visible(shell.title) && visible(shell.division), 'stage title and division picker stay visible');
+  assert.equal(shell.tools.display, 'none', 'the 取景簿/编辑校园 buttons are hidden while a tool is open');
+  assert.equal(shell.buttons.length, 3, 'all three division buttons stay available');
+  assert.equal(shell.buttons.filter((button) => button.pressed === 'true').length, 1, 'exactly one division is pressed');
+  for (const button of shell.buttons) {
+    assert(button.width >= 30 && button.height >= 24, `division button ${button.part} keeps a usable target`);
+    assert(button.x >= 0 && button.right <= shell.width + 1 && button.bottom <= shell.height + 1,
+      `division button ${button.part} stays on screen`);
+    assert(button.y >= shell.header.bottom - 1, `division button ${button.part} starts below the header`);
+    if (!shell.portrait) assert(button.right <= shell.panel.x + 1, `division button ${button.part} stays clear of the panel`);
+  }
+  assert(visible(shell.panel), 'the tool panel is visible');
+  if (shell.portrait) {
+    assert(shell.scene.y >= shell.header.bottom - 1, 'portrait scene starts below the site header');
+    assert(shell.panel.y >= shell.header.bottom - 1, 'portrait panel starts below the site header');
+    assert(shell.scene.bottom <= shell.panel.y + 1, 'portrait panel sits below the scene');
+    assert(shell.panel.x >= 0 && shell.panel.right <= shell.width + 1 && shell.panel.bottom <= shell.height + 1,
+      'portrait panel stays inside the viewport');
+    assert(shell.scene.x >= shell.panel.x - 1 && shell.scene.right <= shell.panel.right + 1,
+      'portrait scene shares the panel width');
+  } else {
+    assert(shell.scene.y >= shell.header.bottom - 1, 'scene starts below the site header');
+    assert(shell.panel.x >= shell.scene.right - 1, 'tool panel docks to the right of the scene');
+    assert(shell.panel.right <= shell.width + 1, 'docked panel stays inside the viewport');
+    assert(shell.panel.x > shell.width * 0.15, 'tool panel does not replace the whole interface');
+  }
+  if (shell.wide) {
+    assert(visible(shell.narrative), 'left narrative stays visible on desktop');
+    assert(visible(shell.index), 'left index stays visible on desktop while a tool is open');
+    assert(shell.narrative.right <= shell.scene.x + 1, 'left narrative sits beside the stage');
+  } else {
+    assert.equal(shell.narrative.display, 'none', 'phones keep the split view below the header without the narrative column');
+  }
 }
 
 async function editor(page, deep = false) {
+  const beforeOpen = deep ? null : await snapshot(page);
   if (!deep) await click(page, '#editorButton');
   await shown(page, '#buildingPicker');
   await layout(page);
+  const opened = await snapshot(page);
+  const optionFor = (part) => page.evaluate((prefix) => [...document.querySelectorAll('#buildingPicker option')]
+    .find((option) => option.value.startsWith(prefix))?.value ?? null, `${part}:`);
+  assert.equal(opened.picker, await optionFor(opened.part), 'editor defaults to the first building of the current division');
+  if (beforeOpen) {
+    assert.equal(opened.part, beforeOpen.part, 'opening the editor keeps the visible division');
+    assert(sameCamera(opened, beforeOpen), 'opening the editor does not move the camera');
+    assert.equal(opened.title, beforeOpen.title, 'opening the editor keeps the scene heading');
+  }
+  // The stage division picker stays usable while editing: it switches the
+  // visible division and the editor picker without moving the camera.
+  const other = opened.part === 'junior' ? 'senior' : 'junior';
+  await click(page, `.stage-navigation .division-picker [data-division="${other}"]`);
+  await division(page, other);
+  await wait(page, (part) => document.querySelector('#buildingPicker').value.startsWith(`${part}:`), other);
+  const switched = await snapshot(page);
+  const switchView = await page.evaluate(() => ({
+    pressed: [...document.querySelectorAll('.stage-navigation .division-picker [data-division]')]
+      .filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => button.dataset.division),
+    index: [...document.querySelectorAll('#indexList [data-spot]')].map((button) => button.dataset.spot)
+  }));
+  assert.equal(switched.picker, await optionFor(other), 'stage division switch selects the first building in that division');
+  assert.deepEqual(switchView.pressed, [other], 'division buttons follow the stage picker while editing');
+  assert(switchView.index.length > 0 && switchView.index.every((id) => id.startsWith('junior') === (other === 'junior')),
+    'index follows the stage division while editing');
+  assert(sameCamera(switched, opened), 'stage division switch leaves the camera in place');
+  await click(page, `.stage-navigation .division-picker [data-division="${opened.part}"]`);
+  await division(page, opened.part);
+  await wait(page, (part) => document.querySelector('#buildingPicker').value.startsWith(`${part}:`), opened.part);
+  const returned = await snapshot(page);
+  assert.equal(returned.picker, opened.picker, 'returning to the prior division restores its first building');
+  assert(sameCamera(returned, opened), 'returning to the prior division keeps the camera still');
+
   await page.locator('#buildingPicker').selectOption('junior:teaching');
+  await division(page, 'junior');
+  await wait(page, () => Boolean(document.querySelector('#indexList [data-spot="junior-teaching"]'))
+    && !document.querySelector('#indexList [data-spot="gate"]'));
+  const focused = await snapshot(page);
+  assert(focused.position.some((value, index) => Math.abs(value - opened.position[index]) > 0.01),
+    'choosing a building in the editor picker focuses the camera');
   const x = page.locator('#buildingForm input[name="x"]');
   const original = await x.inputValue();
   await x.fill('-100');
@@ -63,12 +187,40 @@ async function editor(page, deep = false) {
   await click(page, '#editorReset');
   if (!deep) await screenshot(page, 'campus-editor');
   await click(page, '#editorExit');
+  await wait(page, () => !document.documentElement.classList.contains('has-campus-mode'));
+  const closed = await snapshot(page);
+  const closedIndex = await page.evaluate(() => [...document.querySelectorAll('#indexList [data-spot]')].map((button) => button.dataset.spot));
+  assert.equal(closed.part, opened.part, 'closing the editor restores the pre-open division');
+  assert.equal(closed.spot, opened.spot, 'closing the editor restores the selection');
+  assert.equal(closed.title, opened.title, 'closing the editor restores the scene heading');
+  assert(sameCamera(closed, opened), 'closing the editor restores the camera');
+  if (opened.part !== 'both') {
+    assert(closedIndex.length > 0 && closedIndex.every((id) => id.startsWith('junior') === (opened.part === 'junior')),
+      'closing the editor restores the division index');
+  }
 }
 
 async function postcards(page, context, { touch = false, deep = false, screenshots = false } = {}) {
   const press = (sel) => touch ? page.locator(sel).tap() : click(page, sel);
+  const beforeOpen = deep ? null : await snapshot(page);
   if (!deep) await press('#gameButton');
   await layout(page);
+  if (beforeOpen) {
+    const opened = await snapshot(page);
+    assert.equal(opened.part, beforeOpen.part, 'opening the photo game keeps the visible division');
+    assert.equal(opened.title, beforeOpen.title, 'opening the photo game keeps the scene heading');
+    assert(sameCamera(opened, beforeOpen), 'opening the photo game preserves the current camera');
+    // The stage division picker stays usable while the game is open.
+    const other = opened.part === 'junior' ? 'senior' : 'junior';
+    await press(`.stage-navigation .division-picker [data-division="${other}"]`);
+    await division(page, other);
+    const switched = await snapshot(page);
+    assert.equal(switched.part, other, 'the stage picker switches division while the game is open');
+    assert(sameCamera(switched, opened), 'switching division during the game does not move the camera');
+    assert.equal(await page.locator('#postcardPanel').isVisible(), true, 'the game panel stays open across a division switch');
+    await press(`.stage-navigation .division-picker [data-division="${opened.part}"]`);
+    await division(page, opened.part);
+  }
   await press('#postcardBegin');
   for (const id of ['junior-teaching', 'gate', 'fengqi']) {
     await press(`[data-postcard-task="${id}"]`);
@@ -116,6 +268,14 @@ async function postcards(page, context, { touch = false, deep = false, screensho
   assert(colours > 25, 'captured JPEG contains the scene');
   if (screenshots && !touch) await screenshot(page, 'postcard-album');
   await press('#postcardExit');
+  await wait(page, () => !document.documentElement.classList.contains('has-campus-mode'));
+  if (beforeOpen) {
+    const closed = await snapshot(page);
+    assert.equal(closed.part, beforeOpen.part, 'closing the photo game restores the pre-open division');
+    assert.equal(closed.spot, beforeOpen.spot, 'closing the photo game restores the selection');
+    assert.equal(closed.title, beforeOpen.title, 'closing the photo game restores the scene heading');
+    assert(sameCamera(closed, beforeOpen), 'closing the photo game restores the camera');
+  }
 }
 
 async function sample(page, label) {
@@ -238,6 +398,44 @@ try {
     for (const key of ['division','spot','weather','hour','campusHour']) assert.equal(after[key], before[key]);
     for (const key of ['position','target']) assert(after[key].every((v, i) => Math.abs(v - before[key][i]) < 1e-5), key);
     await sample(page, 'desktop senior after mode switches');
+
+    // Click-away: a click in the left index or the site header closes the tool
+    // first and then lets the clicked control's normal action run.
+    await click(page, '#gameButton');
+    await shown(page, '#postcardBegin');
+    await page.locator('#indexList [data-spot="gate"]').click();
+    await wait(page, () => !document.documentElement.classList.contains('has-campus-mode')
+      && window.__campusDebug.state.activeId === 'gate');
+    assert.equal(await page.locator('#postcardPanel').isHidden(), true, 'index click-away closes the game');
+    assert.equal(await page.locator('#infoCard').getAttribute('aria-hidden'), 'false', 'index click-away opens the plate card');
+    await click(page, '#editorButton');
+    await shown(page, '#buildingPicker');
+    await page.locator('.site-header [data-action=about]').click();
+    await shown(page, '#aboutDialog');
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('has-campus-mode')), false,
+      'header click-away closes the editor');
+    assert.equal(await page.locator('#editorPanel').isHidden(), true, 'header click-away hides the editor panel');
+    await click(page, '#closeAbout');
+    await wait(page, () => !document.querySelector('#aboutDialog').open);
+
+    // From a clean atlas state the whole left index stays in view beside the
+    // open tool (a plate card remains visible when it was open before).
+    await click(page, '#closeInfo');
+    await wait(page, () => window.__campusDebug.state.activeId === null);
+    await click(page, '#editorButton');
+    await shown(page, '#buildingPicker');
+    await layout(page);
+    const indexView = await page.evaluate(() => {
+      const header = document.querySelector('.site-header').getBoundingClientRect();
+      const index = document.querySelector('#index').getBoundingClientRect();
+      return { top: index.top, bottom: index.bottom, viewport: innerHeight, headerBottom: header.bottom };
+    });
+    assert(indexView.top >= indexView.headerBottom - 1 && indexView.bottom <= indexView.viewport + 1,
+      'the left index stays in view beside the open editor');
+    if (output) await screenshot(page, 'campus-editor-clean');
+    await click(page, '#editorExit');
+    await wait(page, () => !document.documentElement.classList.contains('has-campus-mode'));
+
     const warm = await state(page);
     await click(page, '#editorButton');
     await shown(page, '#buildingPicker');
@@ -268,6 +466,24 @@ try {
     await page.locator('#postcardClear').tap();
     assert.equal(await page.locator('#postcardProgress').textContent(), '0 / 3 张');
     await page.locator('#postcardExit').tap();
+    await wait(page, () => !document.documentElement.classList.contains('has-campus-mode'));
+
+    // Editor on the junior page: defaults to the first junior building, keeps
+    // the camera and restores the division and camera on close.
+    const beforeEditor = await snapshot(page);
+    await page.locator('#editorButton').tap();
+    await shown(page, '#buildingPicker');
+    await layout(page);
+    const openedEditor = await snapshot(page);
+    assert.equal(openedEditor.part, 'junior', 'mobile editor keeps the current division');
+    assert.equal(openedEditor.picker, await page.evaluate(() => [...document.querySelectorAll('#buildingPicker option')]
+      .find((option) => option.value.startsWith('junior:'))?.value), 'mobile editor defaults to the first junior building');
+    assert(sameCamera(openedEditor, beforeEditor), 'opening the mobile editor keeps the camera');
+    await page.locator('#editorExit').tap();
+    await wait(page, () => !document.documentElement.classList.contains('has-campus-mode'));
+    const closedEditor = await snapshot(page);
+    assert.equal(closedEditor.part, 'junior', 'closing the mobile editor restores the division');
+    assert(sameCamera(closedEditor, beforeEditor), 'closing the mobile editor restores the camera');
     await sample(page, 'touch emulation junior landscape');
   });
 

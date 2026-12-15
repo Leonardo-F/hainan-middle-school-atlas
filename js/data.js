@@ -36,6 +36,22 @@ const juniorArrivalGuide = {
   label: '海南中学 2026 级初一入学指南（海口本地宝转载）',
   url: 'https://haikou.bendibao.com/news/2026824/84871.shtm'
 };
+const juniorGateDonation = {
+  label: '海南中学官网：【2013感动海中人物奖】许书新（捐建初中部校门与围墙）',
+  url: 'https://www.haizhong.cn/eportal/ui?pageId=db1485012de84281993fd96f0c31e340&articleKey=61e2363dd40e49f09935ec9d26f2e80e&columnId=d59138bf276547b798d94379ae4ce06d'
+};
+const juniorExamPlan = {
+  label: '中国计算机学会 2021 年考点平面图：府城初、高中部及当年通道示意',
+  url: 'https://noi.ccf.org.cn/gs/xw/hn/2021-10-22/745653.shtml'
+};
+const juniorSchoolCharter = {
+  label: '海南中学学校章程：校训「尚德、睿智、唯实、创新」',
+  url: 'https://www.haizhong.cn/eportal/ui?pageId=db1485012de84281993fd96f0c31e340&articleKey=f0f8f90020884bd1a546b590d86747d5&columnId=bb39a64e6d4445d988a5f58de947ff9c'
+};
+const juniorImagery = {
+  label: 'Esri World Imagery：府城初中部田径场、活动带与坡屋顶附属楼影像',
+  url: 'https://doc.arcgis.com/en/data-appliance/latest/imagery-elevation/world-imagery.htm'
+};
 
 /* ------------------------------------------------------------------ */
 /*  校区身份（campus identity）                                        */
@@ -683,12 +699,14 @@ export const LANDMARKS = [
     map: JUNIOR_SITE.center,
     diagram: 'junior',
     summary: '初中部在高中部西南侧，主入口朝向高登西街。',
-    description: '从临街题字墙进入，前方是教学楼与中庭，田径场在教学楼西侧。校界与建筑轮廓综合公开地图、影像与 2021 年考点图。两区总览中的「高初中通道」取意于历史考点图，轴线为示意，实际走向与通行现状待核实。',
+    description: '从临街题字墙进入，前方是教学楼与中庭，田径场在教学楼西侧。校界与建筑轮廓综合公开地图、影像与 2021 年考点图；考点图在初中部列出两处「初中部教学区」、办公楼、实验楼、学生宿舍与第二食堂。两区总览中的「高初中通道」取意于历史考点图，轴线为示意，实际走向与通行现状待核实。',
     facts: [
       ['位置', '高中部西南侧'],
       ['参观节点', '初中部大门 · 教学楼与中庭 · 田径场'],
-      ['待核实', '楼层、附属楼用途、跑道道数与通道现状']
-    ]
+      ['2021 考点图', '初中部教学区（两处）· 办公楼 · 实验楼 · 学生宿舍 · 第二食堂'],
+      ['待核实', '各楼层数、三栋坡屋顶附属楼与宿舍/第二食堂的对应关系、跑道道数与通道现状']
+    ],
+    references: [juniorExamPlan, juniorArrivalPhotos, juniorExamPhotos, juniorImagery]
   },
   {
     id: 'junior-gate',
@@ -704,13 +722,15 @@ export const LANDMARKS = [
     },
     map: JUNIOR_GATE.point,
     diagram: 'junior',
-    summary: '浅色石墙上的红色校名沿高登西街展开，旁边是伸缩门。',
-    description: '2026 年中考现场照片可辨认低矮的浅色题字墙和右侧门卫房。模型依据卫星影像把入口对准教学楼前的铺装广场，并用伸缩门、墙帽和柱墩表现临街界面。',
+    summary: '临街浅色照壁上的红字「夢中南海」，旁边是伸缩门与门卫房。',
+    description: '校门与围墙于 2013 年由 66 届校友许书新个人全资捐建，配合高登西街规划改造重建（海南中学官网报道）。2026 年中考与报到照片可辨认低矮的浅色题字墙、右侧门卫房与伸缩门；本模型所建照壁从校园一侧看题「夢中南海」，与 1988 年高中部老校门额题一致。2026 年中考现场照片里另有一处高石墙题「學中南海」，与本模型所建的低矮照壁不是同一处。模型依据卫星影像把入口对准教学楼前的铺装广场，并用伸缩门、墙帽和柱墩表现临街界面。',
     facts: [
       ['入口', '高登西街'],
+      ['题字', '照壁「夢中南海」'],
+      ['沿革', '2013 年 66 届校友许书新捐建校门与围墙'],
       ['尺寸', '由影像估绘']
     ],
-    references: [juniorExamPhotos]
+    references: [juniorExamPhotos, juniorGateDonation, juniorExamPlan]
   },
   {
     id: 'junior-teaching',
@@ -726,13 +746,15 @@ export const LANDMARKS = [
     },
     map: [juniorTeachingX, juniorTeachingZ],
     diagram: 'junior',
-    summary: '两排教学翼围合中庭，首层柱廊通向院内。',
-    description: '2026 年报到照片可见开放的首层柱廊、浅米色面砖、铺装与绿化。中考报道拍到了临街一翼两处出屋面的梯间体量。模型依据这些照片细化立面，以卫星影像约束教学翼、连廊和庭院的相对位置。',
+    summary: '两排教学翼围合中庭，首层架空柱廊通向院内，檐下红字校训「尚德 睿智 唯实 创新」。',
+    description: '2026 年报到与中考照片可见开放的首层柱廊、米色小方砖柱与墙面、白色井格梁、白框洞口窗，以及临街一翼两处出屋面的梯间体量；檐下红字为校训「尚德、睿智、唯实、创新」。报到照片还拍到中庭草坪上的白色抽象石雕与深绿色石座（基座铭文仅局部可辨「向桂……」，全称与作者待核）。模型依据这些照片细化立面与庭院，以卫星影像约束教学翼、连廊和庭院的相对位置。',
     facts: [
       ['公开资料', '2026 年初一注册地点为教学楼一楼中庭'],
-      ['待核实', '各翼的准确层数及连廊尺寸']
+      ['校训', '尚德 · 睿智 · 唯实 · 创新（檐下红字）'],
+      ['中庭', '白色抽象石雕 · 深绿色石座；基座铭文仅局部可辨'],
+      ['待核实', '各翼的准确层数、连廊尺寸及石雕名称与作者']
     ],
-    references: [juniorArrivalPhotos, juniorArrivalGuide]
+    references: [juniorArrivalPhotos, juniorExamPhotos, juniorArrivalGuide, juniorSchoolCharter]
   },
   {
     id: 'junior-field',
@@ -748,12 +770,14 @@ export const LANDMARKS = [
     },
     map: JUNIOR_TRACK.center,
     diagram: 'junior',
-    summary: '绿色内场、红色跑道和东侧独立的青绿色活动带。',
-    description: '田径场位于初中部西侧。用 OSM 足球场轮廓绘制绿色内场，按卫星影像重画红色外圈及旁边的狭长活动带。跑道分道数与活动带的场线仍待核实。',
+    summary: '绿色内场、红色跑道和东侧带涂装圆环的青绿色活动带。',
+    description: '田径场位于初中部西侧。用 OSM 足球场轮廓绘制绿色内场，按卫星影像重画红色外圈及旁边带涂装圆环的狭长青绿色活动带；分道线与两端球门为示意性补充，跑道实际道数与活动带图案仍待核实。',
     facts: [
       ['跑道外包', '约 109 m × 53 m，影像估绘'],
+      ['场地标线', '分道线、起终点线与球门为示意，道数待核'],
       ['数据', 'OpenStreetMap · Esri World Imagery']
-    ]
+    ],
+    references: [juniorImagery]
   }
 ];
 
@@ -780,13 +804,13 @@ export const SOURCES = [
     label: 'OpenStreetMap：府城初中部边界及周边街道（ODbL）',
     url: 'https://www.openstreetmap.org/way/1013477322'
   },
-  {
-    label: '中国计算机学会 2021 年考点平面图：府城初、高中部及当年通道示意',
-    url: 'https://noi.ccf.org.cn/gs/xw/hn/2021-10-22/745653.shtml'
-  },
+  juniorExamPlan,
   juniorExamPhotos,
   juniorArrivalPhotos,
   juniorArrivalGuide,
+  juniorGateDonation,
+  juniorSchoolCharter,
+  juniorImagery,
   {
     label: '海南日报：《一所中学的一个世纪 百年海中恰芳华》，2023-10-30',
     url: 'https://www.hinews.cn/news/system/2023/10/30/033065555.shtml'

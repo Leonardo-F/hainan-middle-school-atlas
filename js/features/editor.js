@@ -31,6 +31,7 @@ export function createEditor(panel, view) {
   let edited = false;
   let importRequest = 0;
   const selected = () => BUILDINGS_BY_ID.get(picker.value);
+  const firstBuilding = (district) => buildings.find((b) => b.district === district) ?? buildings[0] ?? null;
   const status = (message) => { get('editorStatus').textContent = message; };
 
   function readForm(commit = false) {
@@ -105,11 +106,11 @@ export function createEditor(panel, view) {
       : '正在预览仓库默认数据。');
   }
 
-  function restore(next) {
+  function restore(next, { focus = true } = {}) {
     draft = next;
     fillForm();
     render();
-    focusBuilding();
+    if (focus) focusBuilding();
   }
 
   picker.addEventListener('change', () => { commitDraft(); fillForm(); render(); focusBuilding(); });
@@ -162,12 +163,28 @@ export function createEditor(panel, view) {
         }
         return group;
       }));
-      picker.value = previous || 'senior:1165596682';
+      const remembered = buildings.some((b) => b.id === previous) ? previous : '';
+      picker.value = remembered || firstBuilding(view.currentDivision())?.id || '';
       if (!picker.value) picker.selectedIndex = 0;
       if (!buildings.length) return view.close();
-      restore(draft);
+      // Opening the editor should not move the visitor's camera; the picker
+      // still starts on a useful building for the current division.
+      restore(draft, { focus: false });
       if (edited) status(get('editorStatus').textContent + ' 草稿保留在当前页面。');
       picker.focus();
+    },
+    /** Follow a division change made from the atlas picker without moving the
+        camera; only the picker selection and its preview form change. */
+    onDivisionChange(part) {
+      if (!buildings.length || !view.active('editor')) return;
+      const current = selected();
+      if (part === 'both' || current?.district === part) return;
+      const next = firstBuilding(part);
+      if (!next || next.id === picker.value) return;
+      commitDraft();
+      picker.value = next.id;
+      fillForm();
+      render();
     },
     close() { importRequest += 1; commitDraft(); view.preview({}); }
   };

@@ -1413,14 +1413,14 @@ function setupWorkspaceModes() {
   const view = {
     active: (id) => workspaceMode?.name === id,
     close: closeWorkspaceMode,
-    division: (part) => { campus.setDivision(part); workspaceMode.dirty = true; },
+    division: (part) => syncModeDivision(part),
+    currentDivision: () => division,
     orbit: (enabled) => { controls.enabled = enabled; },
     ids: () => campus.editableBuildingIds(),
     vegetation: () => campus.vegetation(),
     preview: (edits) => { campus.previewBuildings(edits); workspaceMode.dirty = true; },
     point: (position, target, fov) => setModeCamera({ position, target, fov }),
     camera: () => camera,
-    overview: () => setModeCamera({ ...FUCHENG_VIEW, fov: designFov(FUCHENG_VIEW.fov) }),
     landmark: (spot) => setModeCamera(getSpotView(spot)),
     hour: (hour) => {
       campus.setTime(hour || state.hour);
@@ -1440,6 +1440,23 @@ function setupWorkspaceModes() {
   $('#gameButton').addEventListener('click', () => openWorkspaceMode('game'));
 }
 
+/**
+ * Change the visible division while a tool is open: buttons, index, map and
+ * the 3D division stay in sync, but the camera is left where the visitor put
+ * it. The editor (when active) switches its picker through onDivisionChange.
+ */
+function syncModeDivision(part) {
+  if (!Object.hasOwn(divisionNames, part)) return;
+  if (part !== division) {
+    division = part;
+    applyDivision();
+    buildLandmarkIndex();
+    drawMap();
+    workspaceModes?.editor?.onDivisionChange?.(part);
+  }
+  if (workspaceMode) workspaceMode.dirty = true;
+}
+
 function setModeCamera({ position, target, fov }) {
   controls.target.fromArray(target);
   camera.position.fromArray(position);
@@ -1454,10 +1471,9 @@ function setModeCamera({ position, target, fov }) {
 function openWorkspaceMode(name) {
   if (workspaceMode || state.coverOpen || state.switching || film?.isPlaying?.() || state.modalOpen) return;
   const panel = $(name === 'editor' ? '#editorPanel' : '#postcardPanel');
-  const siblings = [$('.site-header'), $('.site-footer'), $('.narrative'), ...stageEl.children]
-    .filter((el) => el && el !== panel && !el.classList.contains('stage__viewport'));
   workspaceMode = {
-    name, panel, siblings, dirty: true, focused: document.activeElement, scroll: window.scrollY,
+    name, panel, dirty: true, focused: document.activeElement, scroll: window.scrollY,
+    division,
     position: camera.position.clone(), rotation: camera.quaternion.clone(),
     target: controls.target.clone(), fov: camera.fov, controlsEnabled: controls.enabled,
     damping: controls.enableDamping, pan: controls.enablePan, petSuppressed: pet?.isSuppressed()
@@ -1471,7 +1487,6 @@ function openWorkspaceMode(name) {
   app.classList.add('has-interacted');
   document.documentElement.classList.add('has-campus-mode');
   setModalCursor(true);
-  for (const el of siblings) el.inert = true;
   controls.enableDamping = false;
   controls.enablePan = false;
   controls.enabled = true;
@@ -1483,7 +1498,7 @@ function openWorkspaceMode(name) {
   workspaceModes[name].open();
 }
 
-function closeWorkspaceMode() {
+function closeWorkspaceMode({ restoreFocus = true } = {}) {
   if (!workspaceMode) return;
   const snapshot = workspaceMode;
   workspaceModes[snapshot.name].close();
@@ -1492,8 +1507,16 @@ function closeWorkspaceMode() {
   snapshot.panel.hidden = true;
   document.documentElement.classList.remove('has-campus-mode');
   setModalCursor(false);
-  for (const el of snapshot.siblings) el.inert = false;
-  campus.setDivision(division);
+  // Restore the atlas state the visitor had before opening the tool, including
+  // the division (a picker selection inside the tool may have changed it).
+  const divisionChanged = division !== snapshot.division;
+  division = snapshot.division;
+  if (divisionChanged) {
+    applyDivision();
+    buildLandmarkIndex();
+    drawMap();
+  }
+  updateSceneHeading(activeLandmark());
   campus.setTime(state.hour);
   campus.setSelection(state.activeId);
   campus.setStudentPaused(state.studentPickMode);
@@ -1507,7 +1530,7 @@ function closeWorkspaceMode() {
   camera.fov = snapshot.fov;
   resize();
   window.scrollTo({ top: snapshot.scroll, behavior: 'instant' });
-  snapshot.focused?.focus({ preventScroll: true });
+  if (restoreFocus) snapshot.focused?.focus({ preventScroll: true });
   if (state.tourActive) scheduleTourStep(division === 'junior' ? FUCHENG.districts.junior.tour : TOUR_ORDER);
   if (STILL) renderFrame(performance.now());
 }
@@ -1652,7 +1675,13 @@ function setupEvents() {
   minimap.addEventListener('pointermove', handleMapHover);
   planMap?.addEventListener('click', handleMapClick);
   $$('[data-division]').forEach((button) =>
-    button.addEventListener('click', () => showDivision(button.dataset.division))
+    button.addEventListener('click', () => {
+      // While a tool is open the division picker stays usable: switch the
+      // visible division in place instead of closing the tool or flying the
+      // camera back to the overview.
+      if (workspaceMode) syncModeDivision(button.dataset.division);
+      else showDivision(button.dataset.division);
+    })
   );
   $('#planBoth')?.addEventListener('click', () => setPlanScope('both'));
   $('#planSenior')?.addEventListener('click', () => setPlanScope('senior'));
@@ -1675,6 +1704,17 @@ function setupEvents() {
   });
 
   window.addEventListener('keydown', handleKeyDown);
+
+  // Header and narrative stay live while a tool is open. Closing the tool in
+  // the capture phase lets the click's normal action (open a plate, open the
+  // cover/about/map dialog, switch campus…) run immediately afterwards.
+  document.addEventListener('click', (event) => {
+    if (!workspaceMode) return;
+    const target = event.target;
+    if (target && typeof target.closest === 'function' && target.closest('.site-header, .narrative')) {
+      closeWorkspaceMode({ restoreFocus: false });
+    }
+  }, true);
 
   document.addEventListener('pointermove', handleCustomCursor);
   document.addEventListener('pointerenter', () => cursorEl.classList.add('is-visible'));
@@ -1877,8 +1917,17 @@ function openSpot(id, options = {}) {
   closePhotoViewer();
   if (state.studentFollow) exitStudentView();
   exitLookMode();
-  const spot = districtLandmarks().find((item) => item.id === id);
+  const spot = LANDMARKS.find((item) => item.id === id);
   if (!spot) return;
+  if (!spotInDivision(id)) {
+    // Clicking a plate from the other division (for example from the index
+    // right after a tool closes and restores its prior division) still opens
+    // that plate; the visible division follows the plate.
+    division = isJuniorSpot(id) ? 'junior' : 'senior';
+    applyDivision();
+    buildLandmarkIndex();
+    drawMap();
+  }
   if (film?.isPlaying?.()) stopFilm({ silent: true });
   if (!options.fromTour) stopTour();
   markInteracted();
@@ -1961,6 +2010,10 @@ function updateSceneHeading(spot) {
   if (sceneTitleEl) sceneTitleEl.textContent = spot ? spot.name : divisionNames[division];
   if (sceneEnEl) sceneEnEl.textContent = spot ? spot.en : campusEn;
   if (sceneKindEl) sceneKindEl.textContent = spot ? spot.kind : '自由探索';
+}
+
+function activeLandmark() {
+  return state.activeId ? LANDMARKS.find((spot) => spot.id === state.activeId) ?? null : null;
 }
 
 /**

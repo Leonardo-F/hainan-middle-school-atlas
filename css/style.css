@@ -5200,7 +5200,9 @@ body.is-photo-viewer .cursor {
   display: none;
 }
 
-/* Full-screen working modes retain the same WebGL canvas and paper palette. */
+/* Working modes dock the tool panel into the normal atlas shell: the stage
+   becomes a grid (scene viewport + panel) while the header and left narrative
+   stay in place. Only HUD controls that would overlap the panel are hidden. */
 /* Local tools share the range switcher's row where space permits. */
 .stage-navigation { display: flex; flex-wrap: wrap; gap: 0 7px; }
 .stage-tools { background: var(--paper); }
@@ -5208,34 +5210,48 @@ body.is-photo-viewer .cursor {
 #filmButton[hidden], #studentButton[hidden] { display: none !important; }
 html.has-campus-mode { overflow: hidden; }
 .has-campus-mode .stage {
-  position: fixed;
-  inset: 0;
-  z-index: 45;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(310px, 390px);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 34%, 380px);
   grid-template-rows: minmax(0, 1fr);
   gap: 0;
-  margin: 0;
-  width: auto;
-  height: auto;
-  min-height: 0;
-  max-height: none;
-  border: 0;
-  border-radius: 0;
-  transform: none;
-  transition: none;
 }
 .has-campus-mode .stage::before, .has-campus-mode .stage::after,
-.has-campus-mode .stage > :not(.stage__viewport, .campus-mode),
-.has-campus-mode .stage__viewport > :not(#scene, .postcard-frame) { display: none; }
-.has-campus-mode .stage__viewport { position: relative; min-height: 0; }
+.has-campus-mode .stage > :is(.stage-meta, .stage-rail, .command-dock, .pet-panel,
+  .pet-recall, .light-panel, .map-panel, .stage-foot, .student-pick-hint,
+  .student-view, .film),
+.has-campus-mode .stage__viewport > .markers,
+.has-campus-mode .stage-tools { display: none; }
+.has-campus-mode .stage__viewport {
+  position: relative;
+  inset: auto;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.has-campus-mode .campus-mode {
+  position: relative;
+  z-index: 20;
+  grid-column: 2;
+  grid-row: 1;
+}
+/* The left narrative stays live; when a spot plate was already open the index
+   remains visible above it instead of disappearing behind the tool mode. */
+@media (min-width: 901px) {
+  html.has-campus-mode .app.is-panel-open .index { display: block; }
+  .has-campus-mode .stage-title {
+    top: 18px;
+    left: 20px;
+    max-width: calc(100% - clamp(300px, 34%, 380px) - 36px);
+  }
+}
 .campus-mode {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   min-width: 0;
   min-height: 0;
-  padding: clamp(12px, 2vw, 24px);
+  padding: 0 clamp(12px, 1.8vw, 22px) clamp(12px, 1.8vw, 22px);
   border-inline-start: 1px solid #c7b698;
   background: #f5eddd;
   color: #28382d;
@@ -5248,8 +5264,16 @@ html.has-campus-mode { overflow: hidden; }
   justify-content: space-between;
   gap: 8px;
 }
-.campus-mode h2 { margin: 0; font-size: clamp(18px, 3vw, 26px); }
-.campus-mode h3 { margin: 14px 0 5px; font-size: 19px; }
+.campus-mode > header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-top: clamp(12px, 1.8vw, 22px);
+  padding-bottom: 8px;
+  background: #f5eddd;
+}
+.campus-mode h2 { margin: 0; font-size: clamp(18px, 1.6vw, 22px); }
+.campus-mode h3 { margin: 14px 0 5px; font-size: 18px; }
 .campus-mode p { margin: 8px 0; }
 .campus-mode button, .campus-mode__import {
   min-height: 38px;
@@ -5301,13 +5325,70 @@ html.has-campus-mode { overflow: hidden; }
 .postcard-frame::before { content: ''; position: absolute; inset: 14% 12%; border: 2px dashed #fff9e4; border-radius: 4px; box-shadow: 0 0 0 1px #273b30; }
 .postcard-frame.is-aligned::before { border-style: solid; border-color: #e9ffca; }
 .postcard-frame i { position: absolute; width: 12px; height: 12px; border: 2px solid #fff8eb; background: #526b48; border-radius: 50%; transform: translate(-50%, -50%); }
-@media (max-width: 680px) and (orientation: portrait) {
-  .has-campus-mode .stage { grid-template-columns: 1fr; grid-template-rows: minmax(210px, 44dvh) minmax(0, 1fr); }
-  .campus-mode { border-inline-start: 0; border-top: 1px solid #c7b698; }
-}
 @media (pointer: coarse) {
   .campus-mode button, .stage-tools button { min-height: 44px; }
   .stage-tools button { padding: 2px 9px; }
+}
+
+/* Phones keep the site header visible while working: the tool owns the space
+   below it, with the panel below the scene on portrait and docked to the right
+   in landscape (the desktop split). */
+@media (max-width: 900px) {
+  html.has-campus-mode,
+  html.has-campus-mode body { overflow: hidden; }
+
+  html.has-campus-mode .app {
+    height: 100svh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  html.has-campus-mode .site-header { flex: 0 0 auto; }
+
+  html.has-campus-mode .narrative,
+  html.has-campus-mode .site-footer { display: none; }
+
+  html.has-campus-mode .workspace {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px 12px calc(10px + var(--safe-bottom));
+  }
+
+  html.has-campus-mode .stage {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 38%, 360px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  html.has-campus-mode .stage-title { top: 12px; left: 12px; }
+}
+
+@media (max-width: 680px) and (orientation: portrait) {
+  html.has-campus-mode .stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(210px, 42svh) minmax(0, 1fr);
+  }
+
+  html.has-campus-mode .stage__viewport { grid-column: 1; grid-row: 1; }
+
+  html.has-campus-mode .campus-mode {
+    grid-column: 1;
+    grid-row: 2;
+    border-inline-start: 0;
+    border-top: 1px solid #c7b698;
+  }
+
+  html.has-campus-mode .stage-title {
+    top: 12px;
+    left: 12px;
+    max-width: calc(100% - 24px);
+  }
 }
 
 /* Portrait atlas: the map gets its own interactive rectangle. Controls are
