@@ -1,7 +1,7 @@
 import { Vector3, MathUtils, Shape, ShapeGeometry, Mesh, ExtrudeGeometry, BufferGeometry, BufferAttribute, LineSegments, Group, MeshStandardMaterial, DoubleSide, MeshBasicMaterial, LineBasicMaterial, CanvasTexture, SRGBColorSpace, RepeatWrapping, CylinderGeometry, SphereGeometry, ConeGeometry, BoxGeometry, DodecahedronGeometry, PlaneGeometry, InstancedMesh, Object3D, IcosahedronGeometry, CircleGeometry, Color, ShaderMaterial, BackSide, Scene, PMREMGenerator, HemisphereLight, DirectionalLight, AmbientLight, Line, PointLight, CatmullRomCurve3, RingGeometry, Fog, Box3 } from 'three';
 import { mulberry32, buildMaterials, placeBox, createBench, addPath, createGoal, markSpot, createHipRoof, plane, createPalm, createCanopyTree, addTreeContactShadow, batchTreeContactShadows, addHedge, createLampPost, createStudent } from './scene-kit.js';
 import { containsPoint, nearestEdge, polylineDistance, pointDistance, createNavigation } from './core/geometry.js';
-import { SITE as SITE_FALLBACK, ART_BUILDING } from './site.js';
+import { SITE as SITE_FALLBACK, ART_BUILDING, TAORAN_LOCATION } from './site.js';
 import { makeTextures, applyDetailMaps } from './textures.js';
 import { createBuildingInstances } from './core/building-instances.js';
 import { SENIOR_ROADS, SENIOR_OBSTACLES, FUCHENG } from './campus-data.js';
@@ -12,6 +12,7 @@ import { build as buildLibraryLandmark } from './landmarks/library.js';
 import { buildArt } from './landmarks/art.js';
 import { buildInteriors } from './interiors.js';
 import { build as buildFengqiLandmark } from './landmarks/fengqi.js';
+import { build as buildTaoranLandmark } from './landmarks/taoran.js';
 import { buildJuniorDivision } from './features/junior-scene.js';
 
 const TAU = Math.PI * 2;
@@ -1965,6 +1966,27 @@ export function buildCampus(scene, renderer, options = {}) {
   landmarkGroups.fengqi = fg;
   if (fb) instances.register(`senior:${fb.id}`, [fg]);
 
+  /* ---------------------------- Taoranting --------------------------- */
+  // 陶然亭：思园内的方亭。位置取 2023 年实拍照片 GPS（近似），正面朝最近的
+  // 历史步道（西南方向，约 -150.4°）；形制见 js/landmarks/taoran.js。
+  const TAORAN_YAW = -2.625;
+  const taoran = buildTaoranLandmark({ M });
+  taoran.position.set(TAORAN_LOCATION[0], 0.04, TAORAN_LOCATION[1]);
+  taoran.rotation.y = TAORAN_YAW;
+  taoran.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  world.add(taoran);
+  markSpot(taoran, 'taoran', pickables);
+  landmarkGroups.taoran = taoran;
+  {
+    const dx = Math.sin(TAORAN_YAW);
+    const dz = Math.cos(TAORAN_YAW);
+    // 亭前台阶接上历史步道（最近点约 -15.15, -56.95）。
+    addPath(world, [
+      [TAORAN_LOCATION[0] + dx * 1.62, TAORAN_LOCATION[1] + dz * 1.62],
+      [-15.15, -56.95]
+    ], 1.15, M.path, 0.069, 2.4);
+  }
+
   /* ---------------------------- scale figures in courtyards -------- */
   // a slightly larger Yanlin-style forecourt for the northern hall is already
   // provided by the generic hall builder. Add an open lawn in front of it.
@@ -2202,7 +2224,8 @@ export function buildCampus(scene, renderer, options = {}) {
     [...ART_BUILDING.garden.center, 7.0],
     [35.5, -20.2, 6.5],
     [-2.6, -47.6, 8.0],
-    [7.0, -25.6, 7.2]
+    [7.0, -25.6, 7.2],
+    [TAORAN_LOCATION[0], TAORAN_LOCATION[1], 4.2]
   ];
   addHandSculpture(21, -8, -0.55);
 
@@ -2256,7 +2279,8 @@ export function buildCampus(scene, renderer, options = {}) {
     [-58, -54, 'broad'], [-34, -55, 'broad'], [-23, -38, 'palm'], [-34, -27, 'broad'],
     [12, -73, 'broad'], [22, -63, 'palm'], [10, -42, 'blossom'], [-6, -16, 'palm'],
     [6, 15, 'broad'], [20, 5, 'palm'], [33, 48, 'broad'], [44, 68, 'palm'],
-    [12, 75, 'broad'], [-12, 58, 'blossom'], [-26, 45, 'broad'], [-47, 2, 'palm']
+    [12, 75, 'broad'], [-12, 58, 'blossom'], [-26, 45, 'broad'], [-47, 2, 'palm'],
+    [-8.6, -54.0, 'palm'], [-8.3, -48.8, 'broad']
   ]) pushTree(x, z, kind, rand(0.9, 1.15));
   // a soft inner tree line along the campus boundary, broken at the gates
   const c0 = centroid(site.campusOutline);

@@ -17,7 +17,7 @@
  * 这些旧导出保持不变；新增的 FUCHENG_CAMPUS 是「campus 条目」数据（缺 site / scene，
  * 由 js/campuses.js 注入），CAMPUS_META 是校区身份字段的单一来源。
  */
-import { ART_BUILDING } from './site.js';
+import { ART_BUILDING, TAORAN_LOCATION } from './site.js';
 import { JUNIOR_GATE, JUNIOR_SITE, JUNIOR_TRACK } from './fucheng-districts.js';
 
 const [juniorX, juniorZ] = JUNIOR_SITE.center;
@@ -51,6 +51,22 @@ const juniorSchoolCharter = {
 const juniorImagery = {
   label: 'Esri World Imagery：府城初中部田径场、活动带与坡屋顶附属楼影像',
   url: 'https://doc.arcgis.com/en/data-appliance/latest/imagery-elevation/world-imagery.htm'
+};
+const taoranReport = {
+  label: '海南中学《校园文化景观》：思园、陶然亭与三园（2013-10-28 校园网原文，公众号转载）',
+  url: 'https://mp.weixin.qq.com/s?__biz=MzA3Njc3NTkzOA==&mid=2651134334&idx=2&sn=27a422563d90a714846bdd0971957efb'
+};
+const taoranPhotoSource = {
+  label: '海南中学官网《学校简介》：府城校区陶然亭',
+  url: 'https://www.haizhong.edu.cn/haizhong/xxgk/xxjj/index.html'
+};
+const taoranGpsPhoto = {
+  label: '2023 年校友实拍（美篇）：陶然亭亭额、楹联与亭前植物，照片 GPS 用于近似定位',
+  url: 'https://www.meipian.cn/4xrhbcab'
+};
+const openDayPlan2024 = {
+  label: '海南中学 2024 年中考招生开放日公告：府城校区参观地点与活动地点平面图',
+  url: 'https://www.haizhong.edu.cn/haizhong/2024-06/25/article_2024062517592495788.html'
 };
 
 /* ------------------------------------------------------------------ */
@@ -213,12 +229,14 @@ export const LANDMARKS = [
     },
     summary: '五段红瓦屋面、三间石柱门廊。前有太湖石与榄仁树，后接学园。',
     description:
-      '主教学楼（一号教学楼）朝向北门，前立面由白墙、深色石材基座和两座带拱窗的竖塔组成。中央红瓦门廊前是宽阶和嵌红砖边线的广场。沿校门至主楼的轴线可看到「虎踞龙盘」太湖石，旁边是百年大叶榄仁。楼后两侧连廊通往办公楼，之间围出学园。',
+      '主教学楼（一号教学楼）朝向北门，前立面由白墙、深色石材基座和两座带拱窗的竖塔组成。中央红瓦门廊前是宽阶和嵌红砖边线的广场。沿校门至主楼的轴线可看到「虎踞龙盘」太湖石，旁边是百年大叶榄仁。楼后两侧连廊通往办公楼，之间围出学园。2024 年开放日平面图把主楼一层两端标为校史馆与国粹馆。',
     facts: [
       ['类型', '教学主楼'],
       ['层数', '五层'],
+      ['一层', '校史馆 · 国粹馆（2024 平面图标注）'],
       ['标志', '虎踞龙盘太湖石 · 学园']
-    ]
+    ],
+    references: [openDayPlan2024]
   },
   {
     id: 'science',
@@ -492,8 +510,37 @@ export const LANDMARKS = [
     ]
   },
   {
-    id: 'southgate',
+    id: 'taoran',
     index: '15',
+    name: '陶然亭',
+    en: 'TAORAN PAVILION',
+    kind: '校园亭 · 思园',
+    year: '校园景观',
+    anchor: [TAORAN_LOCATION[0], 2.9, TAORAN_LOCATION[1]],
+    camera: { position: [-15.84, 2.0, -58.22], target: [-12.78, 1.5, -52.83], fov: 40 },
+    map: TAORAN_LOCATION,
+    diagram: 'pavilion',
+    photo: {
+      src: 'assets/photos/taoranting.jpg',
+      kind: 'photo',
+      caption: '陶然亭 · 一号教学楼与北门之间的思园方亭。',
+      credit: '图：海南中学官网《学校简介》，2024',
+      source: taoranPhotoSource.url
+    },
+    summary: '思园里的方亭，绿瓦红柱，亭额与柱联相映。',
+    description:
+      '陶然亭位于一号教学楼与北门之间、校门东侧的思园里。2013 年的校园文化景观报道记它「是海中校园里唯一的一个亭子」，亭上悬两幅对联；2023 年校友实拍中，正面柱上可辨「自古無邪以養正氣 / 迄今有心而育真人」，亭额由右至左题「陶然亭」。模型按 2023 年照片与学校简介照片表现方亭、绿琉璃瓦攒尖顶、红柱、坐凳、柱联与台阶；位置取照片 GPS 的近似值，柱距、亭高、题字笔形与周边植栽为写意，不是测绘。',
+    facts: [
+      ['位置', '一号教学楼与北门之间 · 思园'],
+      ['形制', '方亭 · 绿琉璃瓦攒尖顶'],
+      ['亭额', '陶然亭（右读）'],
+      ['柱联', '自古無邪以養正氣 / 迄今有心而育真人']
+    ],
+    references: [taoranReport, taoranGpsPhoto, taoranPhotoSource]
+  },
+  {
+    id: 'southgate',
+    index: '16',
     name: '南门',
     en: 'THE SOUTH GATE',
     kind: '南入口 · 日常通行',
@@ -520,7 +567,7 @@ export const LANDMARKS = [
   },
   {
     id: 'stone',
-    index: '16',
+    index: '17',
     name: '虎踞龙盘',
     en: 'TIGER-DRAGON STONE',
     kind: '太湖石 · 2012',
@@ -547,7 +594,7 @@ export const LANDMARKS = [
   },
   {
     id: 'confucius',
-    index: '17',
+    index: '18',
     name: '夫子像',
     en: 'CONFUCIUS STATUE',
     kind: '凤栖堂前 · 雕像',
@@ -574,7 +621,7 @@ export const LANDMARKS = [
   },
   {
     id: 'bronze',
-    index: '18',
+    index: '19',
     name: '春风化雨铜像',
     en: 'SPRING BREEZE BRONZE',
     kind: '衍林堂前 · 群像',
@@ -601,7 +648,7 @@ export const LANDMARKS = [
   },
   {
     id: 'stand',
-    index: '19',
+    index: '20',
     name: '主席台与看台',
     en: 'GRANDSTAND',
     kind: '操场 · 蓝黄阶梯',
@@ -629,7 +676,7 @@ export const LANDMARKS = [
   },
   {
     id: 'library',
-    index: '20',
+    index: '21',
     name: '图书馆',
     en: 'LIBRARY',
     kind: '文化建筑 · 穹顶',
@@ -656,7 +703,7 @@ export const LANDMARKS = [
   },
   {
     id: 'classroom',
-    index: '21',
+    index: '22',
     name: '高三拾伍班',
     en: 'SENIOR 3 · CLASS 15',
     kind: '室内 · 主教学楼顶楼',
@@ -686,7 +733,7 @@ export const LANDMARKS = [
   },
   {
     id: 'junior',
-    index: '22',
+    index: '23',
     name: '初中部',
     en: 'JUNIOR DIVISION',
     kind: '府城校区 · 教学区与田径场',
@@ -710,7 +757,7 @@ export const LANDMARKS = [
   },
   {
     id: 'junior-gate',
-    index: '23',
+    index: '24',
     name: '初中部大门',
     en: 'JUNIOR ENTRANCE',
     kind: '高登西街 · 校门',
@@ -734,7 +781,7 @@ export const LANDMARKS = [
   },
   {
     id: 'junior-teaching',
-    index: '24',
+    index: '25',
     name: '教学楼与中庭',
     en: 'TEACHING WINGS & COURTYARD',
     kind: '教学区 · 架空柱廊',
@@ -758,7 +805,7 @@ export const LANDMARKS = [
   },
   {
     id: 'junior-field',
-    index: '25',
+    index: '26',
     name: '初中部田径场',
     en: 'JUNIOR ATHLETICS FIELD',
     kind: '校园西侧 · 体育',
@@ -811,6 +858,10 @@ export const SOURCES = [
   juniorGateDonation,
   juniorSchoolCharter,
   juniorImagery,
+  taoranReport,
+  taoranPhotoSource,
+  taoranGpsPhoto,
+  openDayPlan2024,
   {
     label: '海南日报：《一所中学的一个世纪 百年海中恰芳华》，2023-10-30',
     url: 'https://www.hinews.cn/news/system/2023/10/30/033065555.shtml'

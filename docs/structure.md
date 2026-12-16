@@ -21,12 +21,13 @@ js/interiors.js            低模室内场景与室内机位（门厅/走廊/高
 js/weather.js              六种天气、粒子与天气联动
 js/film.js                 自动巡游影片脚本与 WebM 录制
 js/pet.js                  电子宠物「海海」：程序化建模、状态机、持久化与音效
-js/landmarks/parts.js      四座重点建筑共享的中式构件库
+js/landmarks/parts.js      重点建筑与陶然亭共享的中式构件库
 js/landmarks/gate.js       校门（米制）
 js/landmarks/teaching.js   主教学楼（米制）
 js/landmarks/fengqi.js     凤栖堂（米制）
 js/landmarks/yanlin.js     衍林堂（米制）
 js/landmarks/library.js    图书馆（米制；位置为编辑推测）
+js/landmarks/taoran.js     陶然亭（米制方亭；位置取 2023 年照片 GPS 近似）
 
 tools/model-preview.html   单栋建筑快速预览器（开发工具，不参与构建）
 tools/preview-scene.js     预览器场景装配
@@ -39,7 +40,7 @@ tools/imagediff.mjs        逐像素对比与 diff 图
 vendor/                    Three.js r169 与 OrbitControls（本地依赖）
 assets/fonts/              拉丁 UI 字体（SIL OFL 1.1）
 assets/preview/            预览图与巡游样片（构建产物，随 MIT 分发）
-assets/photos/             21 处地景的实景照片（JPG；单文件构建时内联）
+assets/photos/             22 处地景的实景照片（JPG；单文件构建时内联）
 
 docs/changelog.md          按日期的变更记录与 2026-11 修正证据表
 docs/design-notes.md       建筑处理、系统设计与已知写意项

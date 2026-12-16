@@ -319,6 +319,35 @@ export function diagramSVG(type, spot) {
     </svg>`;
   }
 
+  if (type === 'pavilion') {
+    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
+      ${frame}
+      <g class="dwg-line">
+        <path d="M54 115H306"/>
+        <path d="M84 115V64M136 115V64M224 115V64M276 115V64"/>
+        <path d="M84 93H276M84 115H276"/>
+        <path d="M96 56C122 45 148 39 180 39C212 39 238 45 264 56"/>
+        <path d="M62 66C96 54 130 43 180 43C230 43 264 54 298 66"/>
+        <path d="M180 43V21L175 15H185L180 21"/>
+        <path d="M148 74H212V84H148Z"/>
+        <path d="M162 115V97H198V115"/>
+        <path d="M92 64L84 55M268 64L276 55"/>
+      </g>
+      <g class="dwg-soft">
+        <path d="M70 70C102 59 134 49 180 49C226 49 258 59 290 70"/>
+        <path d="M92 101H268M74 108H286"/>
+        <path d="M74 121H286" stroke-dasharray="2 3"/>
+      </g>
+      <g class="dwg-accent">
+        <circle cx="180" cy="17" r="2.4" fill="currentColor" stroke="none"/>
+        <path d="M84 94H276" stroke-dasharray="3 3"/>
+        <path d="M146 79H214"/>
+      </g>
+      ${label(20, 126, 'ELEVATION / 陶然亭')}
+      ${label(340, 126, '方亭 · 绿瓦攒尖', 'end')}
+    </svg>`;
+  }
+
   if (type === 'stone') {
     return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
       ${frame}

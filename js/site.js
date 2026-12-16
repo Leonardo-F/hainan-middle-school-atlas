@@ -45,6 +45,14 @@ export const ART_BUILDING = {
   ].map(([x, z]) => artToCampus(x, z))
 };
 
+/**
+ * 陶然亭：位置取 2023-10-27 校友实拍照片的 GPS（约 19.99878 N，110.34237 E）
+ * 换算到场景坐标。照片拍的是亭子本身，手机定位与亭心可能有数米误差，
+ * 因此这是近似落点，待校园实测校正。
+ * 出处：https://www.meipian.cn/4xrhbcab（图片 GPS 元数据，2023-10-27）。
+ */
+export const TAORAN_LOCATION = [-12.78, -52.83];
+
 export const SITE = {
   "scale": 0.5,
   "center": [

@@ -82,3 +82,15 @@ test('each postcard has a distinct mapped outdoor location and two points', () =
     assert(card.subjects.every((point) => point.length === 3 && point.every(Number.isFinite)));
   }
 });
+
+test('Taoranting is indexed with a distinct number and map metadata', () => {
+  const indices = [...LANDMARKS_BY_ID.values()].map(({ index }) => index);
+  assert.equal(new Set(indices).size, indices.length, 'landmark index numbers must be unique');
+  const spot = LANDMARKS_BY_ID.get('taoran');
+  assert(spot, 'Taoranting landmark is present');
+  assert.equal(spot.diagram, 'pavilion');
+  assert(spot.map.every(Number.isFinite));
+  assert(spot.camera.position.every(Number.isFinite));
+  assert(spot.camera.target.every(Number.isFinite));
+  assert.equal(spot.photo.src, 'assets/photos/taoranting.jpg');
+});
