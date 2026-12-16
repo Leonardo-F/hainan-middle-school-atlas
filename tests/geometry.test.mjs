@@ -94,3 +94,12 @@ test('Taoranting is indexed with a distinct number and map metadata', () => {
   assert(spot.camera.target.every(Number.isFinite));
   assert.equal(spot.photo.src, 'assets/photos/taoranting.jpg');
 });
+
+test('the Lin Yuhao sculpture and Yancheng pond carry their identified names', () => {
+  assert.equal(LANDMARKS_BY_ID.get('hand').name, '摇篮·爱');
+  assert.equal(LANDMARKS_BY_ID.get('hand').diagram, 'sculpture');
+  assert(LANDMARKS_BY_ID.get('hand').references.some(({ url }) => url.includes('hinews.cn/news/system/2021/10/18')));
+  assert.equal(LANDMARKS_BY_ID.get('stream').name, '砚池');
+  assert.equal(LANDMARKS_BY_ID.get('stream').diagram, 'water');
+  assert(LANDMARKS_BY_ID.get('stream').references.some(({ url }) => url.includes('2024-03/12')));
+});

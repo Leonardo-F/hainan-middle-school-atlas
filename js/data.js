@@ -53,7 +53,7 @@ const juniorImagery = {
   url: 'https://doc.arcgis.com/en/data-appliance/latest/imagery-elevation/world-imagery.htm'
 };
 const taoranReport = {
-  label: '海南中学《校园文化景观》：思园、陶然亭与三园（2013-10-28 校园网原文，公众号转载）',
+  label: '海南中学《校园文化景观》：一池两馆三园、陶然亭与各园（2013-10-28 校园网原文，公众号转载）',
   url: 'https://mp.weixin.qq.com/s?__biz=MzA3Njc3NTkzOA==&mid=2651134334&idx=2&sn=27a422563d90a714846bdd0971957efb'
 };
 const taoranPhotoSource = {
@@ -67,6 +67,14 @@ const taoranGpsPhoto = {
 const openDayPlan2024 = {
   label: '海南中学 2024 年中考招生开放日公告：府城校区参观地点与活动地点平面图',
   url: 'https://www.haizhong.edu.cn/haizhong/2024-06/25/article_2024062517592495788.html'
+};
+const landscape2024 = {
+  label: '海南中学校园景观简介：一池两馆三园、榄仁树与太湖石（2024-03-12）',
+  url: 'https://www.haizhong.edu.cn/haizhong/2024-03/12/article_2024031210465816950.html'
+};
+const linYuhao2021 = {
+  label: '海南日报《雕塑大师林毓豪与海南中学的往事》（2021-10-18）：三件校园雕塑的名称与作者',
+  url: 'https://www.hinews.cn/news/system/2021/10/18/032633202.shtml'
 };
 
 /* ------------------------------------------------------------------ */
@@ -430,56 +438,60 @@ export const LANDMARKS = [
   {
     id: 'stream',
     index: '12',
-    name: '曲水流觞',
-    en: 'WINDING STREAM',
-    kind: '水庭 · 艺术楼侧',
-    year: '艺术楼旁',
+    name: '砚池',
+    en: 'INKSTONE POND',
+    kind: '水庭 · 一池两馆三园',
+    year: '校园文化景观',
     anchor: [ART_BUILDING.garden.center[0], 2.6, ART_BUILDING.garden.center[1]],
-    camera: { position: [73, 13, -23], target: [59.3, 1.5, -8.1], fov: 43 },
+    camera: { position: [71, 9, -17], target: [59.3, 1.0, -8.0], fov: 44 },
     map: ART_BUILDING.garden.center,
     diagram: 'water',
     photo: {
       src: 'assets/photos/stream.jpg',
       kind: 'photo',
-      caption: '砚池 · 水庭与「流觞曲水」题刻。',
+      caption: '砚池 · 池畔「砚池」题石与水庭。',
       credit: '图：海南中学官网校园风景图集，2013（陈小雄 摄）',
       source: 'https://www.haizhong.edu.cn/eportal/ui?pageId=db1485012de84281993fd96f0c31e340&articleKey=db7aa27feeb74681a19dd966317744d3&columnId=8e153c4caa2f4f03b152da17e025da81'
     },
-    summary: '蜿蜒曲水，石桥与立石题名。',
+    summary: '科学馆东南侧的水庭；池畔立石题「砚池」，寄意流觞曲水。',
     description:
-      '艺术楼旁的水庭名为「曲水流觞」。水面分成数段，蜿蜒相接；沿岸以石岸收边，一座小石桥跨过水口，水边立石题名。芦苇、睡莲与树影一起，构成教学区东侧一处安静的水景。',
+      '砚池是海南中学「一池两馆三园」中的「一池」，位于科学馆实验大楼东南侧、艺术楼旁。2013 年的校方文章记它由一处旧喷泉改造，参照砚台形状；池边配镶《兰亭序》「流觞曲水」图案，池畔立石题刻「砚池」（见左侧 2013 年照片）。三维场景以五段蜿蜒水面、石岸、小石桥与题石表现这处水庭；水形、题石位置与植物为写意。',
     facts: [
-      ['类型', '曲水 · 石桥'],
-      ['位置', '艺术楼旁'],
-      ['题名', '曲水流觞']
-    ]
+      ['类别', '一池两馆三园 · 一池'],
+      ['位置', '科学馆东南侧 · 艺术楼旁'],
+      ['由来', '旧喷泉改造 · 仿砚台形状'],
+      ['题名', '砚池 · 流觞曲水纹样']
+    ],
+    references: [taoranReport, landscape2024]
   },
   {
     id: 'hand',
     index: '13',
-    name: '手形雕塑',
-    en: 'HAND SCULPTURE',
-    kind: '校园雕塑 · 花坛',
-    year: '教学庭院',
-    anchor: [21, 3.2, -8],
-    camera: { position: [21, 24, -28], target: [21, 0.8, -8], fov: 46.1 },
+    name: '摇篮·爱',
+    en: 'CRADLE OF LOVE',
+    kind: '校园雕塑 · 林毓豪',
+    year: '建校 70 周年',
+    anchor: [21, 2.05, -8],
+    camera: { position: [17.5, 1.8, -4], target: [21, 0.9, -8], fov: 40 },
     map: [21, -8],
     diagram: 'sculpture',
     photo: {
       src: 'assets/photos/hand.jpg',
       kind: 'photo',
-      caption: '手形雕塑 · 一双巨手托起读书的学生。',
+      caption: '《摇篮·爱》· 一双巨手托起读书的学生。',
       credit: '图：海南中学官网校园风景图集，2013（陈小雄 摄）',
       source: 'https://www.haizhong.edu.cn/eportal/ui?pageId=db1485012de84281993fd96f0c31e340&articleKey=db7aa27feeb74681a19dd966317744d3&columnId=8e153c4caa2f4f03b152da17e025da81'
     },
-    summary: '一双巨手捧起读书的学生。',
+    summary: '一双巨手托起读书的学生；林毓豪为建校七十周年所作。',
     description:
-      '教学组团庭院里的一尊手形雕塑：两只向上托起的手掌围成一个小小的空间，中间坐着读书的学生。雕塑周围是低矮花坛与步道，是主楼到3号教学楼之间容易被忽略、却很有记忆点的一处细节。',
+      '这组曾被称为「手形雕塑」的作品，是雕塑家林毓豪为海南中学建校 70 周年创作的《摇篮·爱》。两只向上的手掌围成一个小小的空间，中间坐着读书的学生。2021 年海南日报报道把它与《文化·春天》《大脑·感觉》并列为林毓豪留在海中的三件作品。雕塑周围是低矮花坛与步道，位于主楼到 3 号教学楼之间的教学庭院。',
     facts: [
-      ['类型', '手形雕塑'],
-      ['位置', '教学庭院'],
-      ['细节', '双手托举读书学生']
-    ]
+      ['作者', '林毓豪'],
+      ['缘起', '建校 70 周年（1993）'],
+      ['类型', '石雕 · 巨手与读书学生'],
+      ['同批作品', '《文化·春天》《大脑·感觉》']
+    ],
+    references: [linYuhao2021]
   },
   {
     id: 'study',
@@ -874,10 +886,8 @@ export const SOURCES = [
     label: '海南中学 2020 年高一新生入学须知（南门 / 北门）',
     url: 'https://www.haizhong.cn/haizhong/2022-12/19/article_2022121915013633139.html'
   },
-  {
-    label: '海南中学校园景观简介：一池两馆三园、榄仁树与太湖石',
-    url: 'https://www.haizhong.edu.cn/haizhong/2024-03/12/article_2024031210465816950.html'
-  },
+  landscape2024,
+  linYuhao2021,
   {
     label: '艺术楼公开设计图及指标：中国标准院项目资料，2015 设计',
     url: 'https://www.thepaper.cn/newsDetail_forward_7416470'

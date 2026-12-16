@@ -267,7 +267,7 @@ export function diagramSVG(type, spot) {
         <path d="M38 70C86 58 98 90 140 78C182 66 186 42 224 52C262 62 264 92 302 80" stroke-dasharray="2 3"/>
         <circle cx="180" cy="63" r="1.6" fill="currentColor" stroke="none"/>
       </g>
-      ${label(20, 126, 'COURTYARD WATER / 曲水流觞')}
+      ${label(20, 126, 'COURTYARD WATER / 砚池')}
       ${label(342, 126, 'STONE BRIDGE', 'end')}
     </svg>`;
   }
@@ -290,7 +290,7 @@ export function diagramSVG(type, spot) {
       <g class="dwg-accent">
         <circle cx="180" cy="61" r="2.1" fill="currentColor" stroke="none"/>
       </g>
-      ${label(20, 126, 'SCULPTURE / 手形雕塑')}
+      ${label(20, 126, 'SCULPTURE / 摇篮·爱')}
       ${label(342, 126, 'HANDS · STUDENT', 'end')}
     </svg>`;
   }

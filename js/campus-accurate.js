@@ -447,7 +447,7 @@ export function buildCampus(scene, renderer, options = {}) {
   M.whiteBand = new MeshStandardMaterial({ color: 0xe9e6de, roughness: 0.82 });
   M.glassBand = new MeshStandardMaterial({ color: 0x324c46, roughness: 0.3, metalness: 0.18 });
   M.water = new MeshStandardMaterial({ color: 0x5f7f78, roughness: 0.24, metalness: 0.12, transparent: true, opacity: 0.92 });
-  M.handStone = new MeshStandardMaterial({ color: 0xb09b7e, roughness: 0.82 });
+  M.handStone = new MeshStandardMaterial({ color: 0xbcb5a5, roughness: 0.9 });
   M.pondStone = new MeshStandardMaterial({ color: 0x7d7a6c, roughness: 0.94 });
 
   const addFigure = (parent, opts = {}) => {
@@ -611,51 +611,102 @@ export function buildCampus(scene, renderer, options = {}) {
   }
 
   function addHandSculpture(x, z, rot = 0) {
+    // 《摇篮·爱》（林毓豪，建校 70 周年）：按 2013 年官网与 2021 年海南日报照片重塑。
+    // 两只手掌向上托起一位坐读的学生；场景内人物与手部为低模写意，
+    // 整组（含基座）约 3.4 m，是按照片比例选定的低模尺度，非实测。
     const g = new Group();
     g.position.set(x, 0.04, z);
     g.rotation.y = rot;
-    const bed = new Mesh(new CylinderGeometry(3.1, 3.1, 0.12, 24), M.leaf);
+    const bed = new Mesh(new CylinderGeometry(2.6, 2.6, 0.12, 28), M.leaf);
     bed.position.y = 0.07; bed.receiveShadow = true; g.add(bed);
-    const plinth = placeBox(g, 3.0, 0.34, 2.35, M.darkStone, 0, 0.22, 0);
+    const plinth = placeBox(g, 2.0, 0.3, 1.5, M.darkStone, 0, 0.18, 0);
     plinth.castShadow = true;
-    const palmMat = M.handStone;
+    const stone = M.handStone;
+    const limb = (base, tip, len, lx, ly, lz, rx = 0, ry = 0, rz = 0) => {
+      const holder = new Group();
+      holder.position.set(lx, ly, lz);
+      holder.rotation.set(rx, ry, rz);
+      const shaft = new Mesh(new CylinderGeometry(tip, base, len, 7), stone);
+      shaft.position.y = len / 2;
+      shaft.castShadow = true;
+      holder.add(shaft);
+      const cap = new Mesh(new SphereGeometry(tip * 1.12, 7, 5), stone);
+      cap.position.y = len;
+      cap.castShadow = true;
+      holder.add(cap);
+      g.add(holder);
+      return holder;
+    };
     for (const side of [-1, 1]) {
-      const palm = new Mesh(new BoxGeometry(0.34, 1.05, 0.82), palmMat);
-      palm.position.set(side * 0.56, 1.05, 0);
-      palm.rotation.z = side * 0.18;
+      // 掌根与手掌
+      const heel = new Mesh(new SphereGeometry(1, 9, 7), stone);
+      heel.scale.set(0.25, 0.18, 0.28);
+      heel.position.set(side * 0.34, 0.47, 0.02);
+      heel.rotation.z = side * -0.2;
+      heel.castShadow = true;
+      g.add(heel);
+      const palm = new Mesh(new SphereGeometry(1, 10, 8), stone);
+      palm.scale.set(0.24, 0.35, 0.27);
+      palm.position.set(side * 0.3, 0.7, 0.02);
+      palm.rotation.z = side * -0.11;
       palm.castShadow = true;
       g.add(palm);
-      for (let f = 0; f < 5; f += 1) {
-        const finger = new Mesh(new CylinderGeometry(0.065, 0.085, 0.9, 6), palmMat);
-        const spread = (f - 2) * 0.16;
-        finger.position.set(side * (0.56 + spread * 0.25), 1.7, spread);
-        finger.rotation.z = side * (0.22 + f * 0.025);
-        finger.rotation.x = (f - 2) * -0.045;
-        finger.castShadow = true;
-        g.add(finger);
+      // 四指向上，指尖向掌心内收
+      for (let f = 0; f < 4; f += 1) {
+        const fz = -0.235 + f * 0.155;
+        const h = f === 0 || f === 3 ? 0.64 : 0.72;
+        limb(0.066, 0.045, h, side * (0.29 + (f === 0 || f === 3 ? -0.01 : 0.02)),
+          0.93, fz, (f - 1.5) * 0.035, 0, side * (0.14 + (1.5 - f) * 0.025));
       }
+      // 虎口处的拇指从掌根向前上方扣合
+      limb(0.07, 0.05, 0.4, side * 0.39, 0.58, 0.2, 0.35, 0, side * 0.72);
     }
-    // seated child in the cupped hands
-    const seated = new Group();
-    seated.position.set(0, 1.28, 0.12);
-    const torso = new Mesh(new CylinderGeometry(0.11, 0.16, 0.38, 8), palmMat);
-    torso.position.y = 0.2; seated.add(torso);
-    const head = new Mesh(new SphereGeometry(0.12, 10, 8), palmMat);
-    head.position.y = 0.48; seated.add(head);
+    // 坐读的学生：与 2013 / 2021 年照片一致，位于两掌之间
+    const child = new Group();
+    child.position.set(0, 0.3, 0.16);
+    g.add(child);
+    const stonePart = (geom, px, py, pz, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+      const mesh = new Mesh(geom, stone);
+      mesh.position.set(px, py, pz);
+      mesh.rotation.set(rx, ry, rz);
+      mesh.scale.set(sx, sy, sz);
+      mesh.castShadow = true;
+      child.add(mesh);
+      return mesh;
+    };
+    // 裙摆、躯干
+    stonePart(new SphereGeometry(1, 9, 7), 0, 0.1, 0.02, 0, 0, 0, 0.22, 0.15, 0.22);
+    stonePart(new CylinderGeometry(0.085, 0.14, 0.32, 8), 0, 0.34, 0);
+    // 盘坐的腿、膝
     for (const side of [-1, 1]) {
-      const leg = new Mesh(new CylinderGeometry(0.055, 0.06, 0.4, 6), palmMat);
-      leg.position.set(side * 0.11, 0.06, 0.08);
-      leg.rotation.x = Math.PI / 2.5;
-      seated.add(leg);
+      stonePart(new SphereGeometry(0.085, 7, 5), side * 0.16, 0.12, 0.19, 0, 0, 0, 1, 0.9, 1.1);
+      stonePart(new CylinderGeometry(0.05, 0.065, 0.24, 6), side * 0.12, 0.065, 0.32, 1.42, 0, side * 0.2);
+      // 手臂从肩向下捧书
+      stonePart(new CylinderGeometry(0.032, 0.045, 0.26, 6), side * 0.13, 0.37, 0.11, -0.85, 0, side * 0.25);
+      stonePart(new SphereGeometry(0.04, 6, 5), side * 0.085, 0.26, 0.23);
     }
-    seated.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    g.add(seated);
-    for (let i = 0; i < 18; i += 1) {
-      const a = (i / 18) * TAU;
-      const rr = 2.1 + (i % 3) * 0.22;
-      const shrub = new Mesh(new IcosahedronGeometry(0.23 + (i % 2) * 0.06, 0),
-        i % 4 === 0 ? M.blossom : M.leaf);
-      shrub.position.set(Math.cos(a) * rr, 0.26, Math.sin(a) * rr);
+    // 打开的书
+    const book = new Group();
+    book.position.set(0, 0.275, 0.27);
+    book.rotation.x = -0.55;
+    child.add(book);
+    for (const side of [-1, 1]) {
+      const page = new Mesh(new BoxGeometry(0.105, 0.018, 0.15), stone);
+      page.position.x = side * 0.06;
+      page.rotation.z = side * 0.1;
+      page.castShadow = true;
+      book.add(page);
+    }
+    // 头与发
+    stonePart(new SphereGeometry(0.1, 10, 8), 0, 0.63, 0.02);
+    stonePart(new SphereGeometry(0.106, 9, 7), 0, 0.67, -0.025, 0.3, 0, 0, 1, 0.78, 1.0);
+    // 花坛
+    for (let i = 0; i < 16; i += 1) {
+      const a = (i / 16) * TAU + 0.2;
+      const rr = 2.05 + (i % 3) * 0.17;
+      const shrub = new Mesh(new IcosahedronGeometry(0.18 + (i % 2) * 0.055, 0),
+        i % 5 === 0 ? M.blossom : M.leaf);
+      shrub.position.set(Math.cos(a) * rr, 0.22, Math.sin(a) * rr);
       shrub.castShadow = true;
       g.add(shrub);
     }
@@ -697,21 +748,43 @@ export function buildCampus(scene, renderer, options = {}) {
     bridge.position.set(cx - 0.4, 0, cz - 1.5);
     bridge.rotation.y = 0.25;
     g.add(bridge);
-    // shallow stone terrace and small stele with the name
+    // shallow stone terrace and the 「砚池」 inscribed rock (2013 年实拍)
     const terrace = placeBox(g, 6.0, 0.1, 3.4, M.darkPaving, cx - 3.1, 0.06, cz + length / 2 - 1.4);
     terrace.receiveShadow = true;
-    const steleTex = makeCanvasTexture(512, 180, (ctx, w, h) => {
-      ctx.fillStyle = '#6b6658'; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#c5b185'; ctx.lineWidth = 5; ctx.strokeRect(9, 9, w - 18, h - 18);
-      ctx.fillStyle = '#e6cf9d';
-      ctx.font = '600 72px "Songti SC", "STSong", serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('曲水流觞', w / 2, h / 2 + 2);
+    const rockGroup = new Group();
+    rockGroup.position.set(cx - 3.45, 0.11, cz + 2.8);
+    // 面向从东北侧进入水庭的取景与步道，让「砚池」题字可读。
+    rockGroup.rotation.y = -Math.PI / 2;
+    g.add(rockGroup);
+    const rockMain = new Mesh(new DodecahedronGeometry(1, 0), M.stoneLight);
+    rockMain.position.set(0, 0.9, 0);
+    rockMain.scale.set(0.68, 0.92, 0.46);
+    rockMain.rotation.set(0.08, 0.38, 0.05);
+    rockMain.castShadow = true; rockMain.receiveShadow = true;
+    rockGroup.add(rockMain);
+    const rockSide = new Mesh(new DodecahedronGeometry(1, 0), M.pondStone);
+    rockSide.position.set(0.52, 0.32, 0.06);
+    rockSide.scale.set(0.34, 0.32, 0.3);
+    rockSide.rotation.y = 0.7;
+    rockSide.castShadow = true;
+    rockGroup.add(rockSide);
+    // 「砚池」竖向红字与印章；用透明贴图覆在石面上（照片中字为红色）
+    const rockInscription = makeCanvasTexture(512, 900, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#a42822';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 330px "STKaiti", "Kaiti SC", "KaiTi", "Songti SC", serif';
+      ctx.fillText('砚', w * 0.57, h * 0.29);
+      ctx.fillText('池', w * 0.57, h * 0.65);
+      ctx.fillStyle = '#8e211e';
+      ctx.fillRect(w * 0.1, h * 0.1, w * 0.095, w * 0.095);
+      ctx.fillRect(w * 0.76, h * 0.83, w * 0.075, w * 0.075);
     });
-    placeBox(g, 2.2, 1.0, 0.22, M.pondStone, cx - 3.1, 0.7, cz + length / 2 - 2.0);
-    const face = new Mesh(new PlaneGeometry(1.9, 0.65), new MeshBasicMaterial({ map: steleTex }));
-    face.position.set(cx - 3.1, 0.78, cz + length / 2 - 1.88);
-    g.add(face);
+    const inscription = new Mesh(new PlaneGeometry(0.56, 1.0),
+      new MeshBasicMaterial({ map: rockInscription, transparent: true, depthWrite: false }));
+    inscription.position.set(0.02, 0.94, 0.55);
+    rockGroup.add(inscription);
     // reeds and water lilies
     for (let i = 0; i < 12; i += 1) {
       const p = pools[i % pools.length];
