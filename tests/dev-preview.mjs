@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { localSite,launchBrowser,watchErrors,ready } from '../tools/browser-runtime.mjs';
+const server=await localSite();
+const browser=await launchBrowser();
+try {
+  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  const errors=watchErrors(page);
+  await ready(page,server.url+'/?spot=jackfruit&nointro=1&still=1',true);
+  const data=await page.evaluate(()=>{
+    const api=window.__campusDebug.sceneApi;
+    const trees=api.vegetation().senior.filter(t=>t.species==='jackfruit');
+    const spot=api.landmarks.jackfruit;
+    let fruits=0,fruitMeshes=0;window.__campusDebug.scene.traverse(o=>{if(o.name==='jackfruit trunk fruit')fruits+=o.userData.fruitCount; if(o.isMesh && o.material?.name==='jackfruit-skin' && o.geometry.attributes.position.count>0)fruitMeshes++;});
+    return {trees,fruits,fruitMeshes,spot:!!spot,errors:document.getElementById('fatalError')?.hidden};
+  });
+  console.log('3D geometry',JSON.stringify(data));
+  assert(data.trees.length>=6 && data.trees.length%2===0);
+  assert(data.fruits>=3*data.trees.length);
+  assert(data.spot);
+  assert(data.fruitMeshes>=data.trees.length);
+  await page.screenshot({path:'/tmp/atlas-jackfruit-desktop.png'});
+  await page.locator('#communityButton').click();
+  assert(await page.locator('#communityDialog').evaluate(d=>d.open));
+  assert(await page.locator('#communityForm fieldset').evaluate(el=>el.disabled));
+  assert(await page.locator('#communityForm button[type=submit]').isDisabled());
+  await page.screenshot({path:'/tmp/atlas-community-desktop.png'});
+  await page.locator('[data-close-community]').click();
+  assert(!await page.locator('#communityDialog').evaluate(d=>d.open));
+  assert.deepEqual(errors,[]);
+  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const mobileErrors=watchErrors(mobile);
+  await ready(mobile,server.url+'/?spot=jackfruit&nointro=1&still=1',true);
+  await mobile.locator('#communityButton').click();
+  assert(await mobile.locator('#communityDialog').evaluate(d=>d.open));
+  const bounds=await mobile.locator('#communityDialog').boundingBox();
+  assert(bounds.x>=0 && bounds.x+bounds.width<=391 && bounds.y>=0 && bounds.y+bounds.height<=845);
+  await mobile.screenshot({path:'/tmp/atlas-community-mobile.png'});
+  assert.deepEqual(mobileErrors,[]);
+  const offline=await browser.newPage({viewport:{width:1200,height:800},reducedMotion:'reduce'});
+  const offlineErrors=watchErrors(offline);
+  await offline.route('https://**/*',route=>route.abort());
+  await ready(offline,'file://'+process.cwd()+'/hainan-middle-school.html?spot=jackfruit&nointro=1&still=1',true);
+  await offline.locator('#communityButton').click();
+  assert(await offline.locator('#communityForm fieldset').evaluate(el=>el.disabled));
+  assert.deepEqual(offlineErrors,[]);
+  console.log('Desktop, mobile, and offline browser smoke PASS');
+}finally{await browser.close();server.close();}

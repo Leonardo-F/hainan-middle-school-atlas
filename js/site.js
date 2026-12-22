@@ -470,7 +470,7 @@ export const SITE = {
       ],
       "area": 168.9,
       "kind": "generic",
-      "floors": 2,
+      "floors": 4,
       "roof": 1,
       "style": "generic"
     },
@@ -510,7 +510,7 @@ export const SITE = {
       ],
       "area": 186.9,
       "kind": "generic",
-      "floors": 2,
+      "floors": 4,
       "roof": 0,
       "style": "generic"
     },

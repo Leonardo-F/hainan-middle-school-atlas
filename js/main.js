@@ -6,6 +6,7 @@ import { buildCampus } from './campus-accurate.js';
 import { createPet } from './pet.js';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { createEditor } from './features/editor.js';
+import { setupCommunity } from './features/community.js';
 import { createPostcards } from './features/postcards.js';
 import { diagramSVG } from './features/diagrams.js';
 import { WEATHERS, createWeather } from './weather.js';
@@ -698,6 +699,7 @@ function revealAtlas({ delay = 0 } = {}) {
 /* ------------------------------------------------------------------ */
 
 function setupUI() {
+  setupCommunity();
   interactionHint.textContent = coarsePointer
     ? '单指旋转 · 双指缩放 · 轻触建筑'
     : '拖动旋转 · 滚轮缩放 · 点击建筑';

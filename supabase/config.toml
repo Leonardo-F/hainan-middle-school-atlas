@@ -1,0 +1,3 @@
+# Public endpoint; CAPTCHA and quota are enforced inside the function.
+[functions.community-submit]
+verify_jwt = false

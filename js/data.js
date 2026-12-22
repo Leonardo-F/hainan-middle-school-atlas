@@ -374,7 +374,7 @@ export const LANDMARKS = [
     },
     summary: '主教学楼东南侧的长条建筑，现作教师办公楼。',
     description:
-      '办公楼（原 2 号教学楼）与主教学楼平行。朝学园的一侧设有开敞外廊，连续的浅色柱列和栏板遮住后退的房间外墙。两条浅色平顶连廊跨过学园接向主教学楼，另一条连廊通往科学馆。',
+      '办公楼（原 2 号教学楼）与主教学楼平行。朝学园的一侧设有开敞外廊，连续的浅色柱列和栏板遮住后退的房间外墙。两条浅色平顶连廊跨过学园接向主教学楼，另一条连廊通往科学馆。校友提供的三维漫游视频显示前两条为多层开敞柱廊；模型按现有办公楼四层估绘，不代表精确层数。',
     facts: [
       ['类型', '教师办公楼'],
       ['前身', '原2号教学楼'],
@@ -837,10 +837,24 @@ export const LANDMARKS = [
       ['数据', 'OpenStreetMap · Esri World Imagery']
     ],
     references: [juniorImagery]
+  },
+  {
+    id: 'jackfruit',
+    index: '27',
+    name: '菠萝蜜树下',
+    en: 'BENEATH THE JACKFRUIT TREES',
+    kind: '北门主路 · 校园风景',
+    anchor: [-30.64, 4.0, -60.06],
+    camera: { position: [-35.5, 1.7, -70.3], target: [-22, 2.0, -56], fov: 55 },
+    map: [-30.64, -60.06],
+    diagram: 'jackfruit',
+    summary: '校门至主教学楼的绿荫道，树干上结着菠萝蜜。',
+    description: '参考校友提供的小红书三维漫游视频（Cyber Duskbin，约00:12–00:36），在既有主路两侧布置菠萝蜜树，独立程序化建模表现树干挂果和树荫。道路及建筑轮廓保持原样；树木数量、位置和尺寸是示意性园林布置，未实测。',
+    facts: [['景观','菠萝蜜树与校道'], ['来源','校友提供的三维漫游参考'], ['精度','树位、数量与果实形态为估绘']]
   }
 ];
 
-export const TOUR_ORDER = ['gate', 'fengqi', 'yanlin', 'hall1', 'science', 'art', 'hall3', 'gym', 'field', 'tree'];
+export const TOUR_ORDER = ['gate', 'jackfruit', 'fengqi', 'yanlin', 'hall1', 'science', 'art', 'hall3', 'gym', 'field', 'tree'];
 
 export const SOURCES = [
   {

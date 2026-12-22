@@ -5478,3 +5478,27 @@ html.has-campus-mode { overflow: hidden; }
     visibility: hidden;
   }
 }
+
+/* Community form is independent of the canvas/editor and safe when offline. */
+.community-dialog {
+  width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px);
+  margin: auto; overflow: auto; box-sizing: border-box; padding: 22px;
+  border: 1px solid #b7ad98; background: #f6f0e3; color: #292f29;
+  border-radius: 4px; box-shadow: 0 16px 70px #14201845; z-index: 100;
+}
+.community-dialog::backdrop { background: #14201899; }
+.community-dialog header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.community-dialog h2 { font-size: 24px; margin: 0 0 4px; }
+.community-dialog p { line-height: 1.6; font-size: 13px; margin: 10px 0; }
+.community-dialog fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
+.community-dialog label { display: grid; gap: 5px; font-size: 13px; font-weight: 500; }
+.community-dialog input:not([type=checkbox]), .community-dialog textarea, .community-dialog select {
+  width: 100%; box-sizing: border-box; background: #fffdf7; border: 1px solid #b7ad98;
+  padding: 8px; min-height: 38px; font: inherit; color: inherit; border-radius: 3px;
+}
+.community-dialog .community-consent { display: flex; align-items: start; gap: 8px; line-height: 1.5; }
+.community-dialog input[type=checkbox] { flex: none; }
+.community-dialog button { color: #294d3a; border: 1px solid #91a391; background: #fffdf7; padding: 8px 13px; border-radius: 3px; }
+.community-dialog .community-submit { width: 100%; background: #345944; color: white; margin-top: 12px; }
+.community-dialog button:disabled { opacity: .52; cursor: not-allowed; }
+.community-dialog #communityStatus { padding: 9px; background: #e5e7d9; overflow-wrap: anywhere; }

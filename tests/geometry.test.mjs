@@ -103,3 +103,22 @@ test('the Lin Yuhao sculpture and Yancheng pond carry their identified names', (
   assert.equal(LANDMARKS_BY_ID.get('stream').diagram, 'water');
   assert(LANDMARKS_BY_ID.get('stream').references.some(({ url }) => url.includes('2024-03/12')));
 });
+
+test('jackfruit avenue has paired trunks clear of roads, buildings and monuments', async () => {
+  const { SITE, ART_BUILDING, TAORAN_LOCATION } = await import('../js/site.js');
+  const { SENIOR_ROADS, SENIOR_OBSTACLES } = await import('../js/campus-data.js');
+  const { JACKFRUIT, jackfruitAvenue } = await import('../js/core/jackfruit-avenue.js');
+  const detailZones=[[21,-8,4],[...ART_BUILDING.garden.center,7],[35.5,-20.2,6.5],[-2.6,-47.6,8],[7,-25.6,7.2],[...TAORAN_LOCATION,4.2]];
+  const trees=jackfruitAvenue(SITE,SENIOR_ROADS,SENIOR_OBSTACLES,detailZones);
+  assert(trees.length>=6 && trees.length%2===0);
+  for(let i=0;i<trees.length;i+=2) {
+    assert.equal(trees[i].station,trees[i+1].station);
+    assert.equal(trees[i].side,-trees[i+1].side);
+  }
+  const reports=campusConflicts(FUCHENG,{senior:trees.map(t=>({point:t.point,crown:JACKFRUIT.crown,trunk:JACKFRUIT.trunk}))});
+  assert.deepEqual(reports,[]);
+  assert(LANDMARKS_BY_ID.has('jackfruit'));
+  const links=['1165596684','1165596685'].map(id=>SITE.buildings.find(b=>b.id===id));
+  assert(links.every(b=>b.floors===4));
+  assert.equal(SITE.buildings.find(b=>b.id==='1165596686').floors,2);
+});

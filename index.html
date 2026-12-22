@@ -246,6 +246,7 @@
             <div class="division-picker stage-tools" role="group" aria-label="图志活动">
               <button type="button" id="gameButton">取景簿</button>
               <button type="button" id="editorButton">编辑校园</button>
+              <button type="button" id="communityButton">共建海中</button>
             </div>
             </div>
           </div>
@@ -577,6 +578,27 @@
       <span class="site-footer__lead">一座校园，一段关于海中的记忆。</span>
       <span class="site-footer__meta mono">大路街 187 号 · 海口府城 <i>/</i> 建筑轮廓 © OpenStreetMap contributors · ODbL 1.0 <i>/</i> THREE.JS · WEBGL</span>
     </footer>
+
+    <dialog id="communityDialog" class="community-dialog" aria-labelledby="communityTitle">
+      <header>
+        <div><h2 id="communityTitle">共建海中</h2><p>校友资料与建筑纠错</p></div>
+        <button type="button" data-close-community aria-label="关闭投稿">关闭</button>
+      </header>
+      <p id="communityStatus" role="status" aria-live="polite">检查投稿服务…</p>
+      <form id="communityForm">
+        <fieldset>
+          <label>投稿类型<select name="category" required><option value="correction">建筑或布局纠错</option><option value="photo">历史或现状照片</option><option value="story">校园故事</option></select></label>
+          <label>地点<select name="location"><option value="other">校园其他地点 / 不确定</option></select></label>
+          <label>资料年份（可选）<input type="number" name="observed" min="1900" max="2100" placeholder="例如 2016"></label>
+          <label>说明<textarea name="details" required minlength="4" maxlength="2000" rows="4" placeholder="地点、变化、资料来源或你的回忆"></textarea></label>
+          <label>公开资料链接（可选）<input name="source" type="url" maxlength="500" placeholder="https://"></label>
+          <label>参考照片（可选，最多一张）<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <label class="community-consent"><input type="checkbox" name="consent" required> 我确认有权提供上述资料，且未包含可识别的未成年人面孔、联系方式等个人信息；仅供维护者审核，不会自动公开。</label>
+        </fieldset>
+        <div id="communityChallenge"></div>
+        <button class="community-submit" type="submit" disabled>提交审核</button>
+      </form>
+    </dialog>
 
     <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
     <div class="cursor" id="cursor" aria-hidden="true"><i></i></div>

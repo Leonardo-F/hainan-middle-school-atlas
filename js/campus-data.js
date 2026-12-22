@@ -61,7 +61,7 @@ const makeBuilding = (district, b) => {
   return {
     id: `${district}:${b.id}`, district, sourceId: b.id, name: b.name || '未命名楼栋',
     model: junior ? b.id === 'teaching' ? 'teaching-wings' : b.roof : corridors.has(b.id) ? 'open-corridor' : b.style,
-    center, length, width, angle, height: junior ? b.storeys * FLOOR : namedHeights[landmarkId] ?? Math.max(2.8, b.floors * FLOOR * 0.92),
+    center, length, width, angle, height: junior ? b.storeys * FLOOR : corridors.has(b.id) ? (b.id === '1165596686' ? 4 : 6.66) : namedHeights[landmarkId] ?? Math.max(2.8, b.floors * FLOOR * 0.92),
     polygon, footprints: junior ? juniorMassing(b) : [polygon], areaMetres: area(polygon) * METRES_PER_UNIT ** 2,
     openPassage: corridors.has(b.id), landmarkId,
     evidence: sourceWay ? { level: 'mapped', id: `osm-way-${sourceWay}`, url: `https://www.openstreetmap.org/way/${sourceWay}` }
@@ -87,7 +87,7 @@ const juniorTour = ['junior-gate', 'junior-teaching', 'junior-field'];
 const juniorLandmarks = new Set(['junior', ...juniorTour]);
 
 export const FUCHENG = {
-  id: 'fucheng', metresPerUnit: METRES_PER_UNIT, sourceRevision: '2026-12-01',
+  id: 'fucheng', metresPerUnit: METRES_PER_UNIT, sourceRevision: '2026-12-22-dev',
   center: SITE.center, sources: SOURCES,
   landmarks: LANDMARKS.map((spot) => ({ ...spot, district: juniorLandmarks.has(spot.id) ? 'junior' : 'senior' })),
   districts: {

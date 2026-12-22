@@ -14,6 +14,8 @@ import { buildInteriors } from './interiors.js';
 import { build as buildFengqiLandmark } from './landmarks/fengqi.js';
 import { build as buildTaoranLandmark } from './landmarks/taoran.js';
 import { buildJuniorDivision } from './features/junior-scene.js';
+import { JACKFRUIT, jackfruitAvenue } from './core/jackfruit-avenue.js';
+import { createJackfruitFactory } from './landmarks/jackfruit.js';
 
 const TAU = Math.PI * 2;
 const FLOOR = 1.8;            // one storey, scene units (≈3.6 m)
@@ -1156,8 +1158,8 @@ export function buildCampus(scene, renderer, options = {}) {
       const y = level * spacing;
       placeBox(arcade, span, 0.13, 0.93, M.whiteBand, mid, y, 2.55);
       if (level > 0) {
-        // 二层连廊在两处接入，栏板在接入口两端收住。
-        const railRuns = level === 1 ? [[start, -17.6], [-14.5, 7.6], [10.5, end]] : [[start, end]];
+        // 多层连廊在两处接入，栏板在每层接入口两端收住。
+        const railRuns = [[start, -17.6], [-14.5, 7.6], [10.5, end]];
         for (const [left, right] of railRuns) {
           const railMid = (left + right) / 2;
           placeBox(arcade, right - left, 0.39, 0.12, M.plasterPale, railMid, y + 0.13, 2.82);
@@ -1933,8 +1935,11 @@ export function buildCampus(scene, renderer, options = {}) {
     plinth.position.y = 0.02;
     plinth.receiveShadow = true;
     group.add(plinth);
-    // 两层通高柱廊：柱沿两条开敞长边对称布置
-    const columnLevels = [{ y: 0.24, h: 1.5 }, { y: 1.9, h: 1.5 }];
+    // 视频约 66–72 秒显示一、二号楼间为多层连廊；按现有办公楼四层层高控制，不改变两端坐标。
+    const multi = b.id !== '1165596686';
+    const slabYs = multi ? [1.62, 3.24, 4.86] : [1.74];
+    const roofY = multi ? 6.48 : 3.38;
+    const columnLevels = multi ? [0.24, 1.78, 3.40, 5.02].map((y,i) => ({ y, h: [1.38,1.46,1.46,1.46][i] })) : [{ y: 0.24, h: 1.5 }, { y: 1.9, h: 1.5 }];
     for (const e of longEdges) {
       let nx = -e.tz;
       let nz = e.tx;
@@ -1946,25 +1951,30 @@ export function buildCampus(scene, renderer, options = {}) {
         const px = e.p[0] + (e.q[0] - e.p[0]) * t + nx * inset;
         const pz = e.p[1] + (e.q[1] - e.p[1]) * t + nz * inset;
         for (const level of columnLevels) {
-          const col = new Mesh(new CylinderGeometry(0.085, 0.1, level.h, 8), M.plasterPale);
+          const col = new Mesh(multi ? new BoxGeometry(0.20,level.h,0.20) : new CylinderGeometry(0.085, 0.1, level.h, 8), M.plasterPale);
           col.position.set(px, level.y + level.h / 2, pz);
           col.castShadow = true;
           group.add(col);
         }
       }
-      // 二层栏板 + 木质扶手：沿两条开敞长边，读作教学楼外廊的延续
+      // 各层栏板沿两条开敞长边，读作教学楼外廊的延续
       const yaw = -Math.atan2(e.tz, e.tx);
-      placeBox(group, e.len * 0.92, 0.36, 0.1, M.whiteBand,
-        e.mx + nx * inset, 2.02, e.mz + nz * inset, yaw);
-      placeBox(group, e.len * 0.92, 0.08, 0.16, M.redWood,
-        e.mx + nx * inset, 2.38, e.mz + nz * inset, yaw);
+      for (const slabY of slabYs) {
+        const railY = multi ? slabY + 0.16 : 2.02;
+        placeBox(group, e.len * 0.92, 0.36, 0.1, M.whiteBand,
+          e.mx + nx * inset, railY, e.mz + nz * inset, yaw);
+        placeBox(group, e.len * 0.92, 0.08, 0.16, multi ? M.whiteBand : M.redWood,
+          e.mx + nx * inset, railY + 0.36, e.mz + nz * inset, yaw);
+      }
     }
-    // 二层楼板（薄板放样，压住一层柱头）
-    const slab = extrudePolygon(poly, 0.16, M.stoneLight, M.plasterWarm);
-    slab.position.y = 1.74;
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    group.add(slab);
+    // 楼板（薄板放样，压住下层柱头）
+    for (const slabY of slabYs) {
+      const slab = extrudePolygon(poly, 0.16, M.stoneLight, M.plasterWarm);
+      slab.position.y = slabY;
+      slab.castShadow = true;
+      slab.receiveShadow = true;
+      group.add(slab);
+    }
     if (b.id === '1165596686') {
       const roofGroup = new Group();
       roofGroup.position.set(c[0], 0, c[1]);
@@ -1980,7 +1990,7 @@ export function buildCampus(scene, renderer, options = {}) {
     } else {
       const roof = extrudePolygon(poly, 0.18, M.plasterPale, M.whiteBand);
       roof.name = 'flat link roof';
-      roof.position.y = 3.38;
+      roof.position.y = roofY;
       group.add(roof);
     }
     world.add(group);
@@ -2314,7 +2324,8 @@ export function buildCampus(scene, renderer, options = {}) {
   /* ---------------------------- trees ------------------------------- */
   const buildingPolys = site.buildings.map((b) => b.poly);
   const distanceToPolyline = (x, z, points) => polylineDistance([x, z], points);
-  const avenueOffset = 5.6;
+  const avenueTrees = jackfruitAvenue(site, SENIOR_ROADS, SENIOR_OBSTACLES, detailZones);
+  const createJackfruit = createJackfruitFactory(M);
   const isFree = (x, z, pad = 2.2) => {
     for (const b of site.buildings) {
       if (pointInPoly(x, z, b.poly) || footprintDistance(x, z, b.poly) < pad) return false;
@@ -2325,6 +2336,7 @@ export function buildCampus(scene, renderer, options = {}) {
     }
     if (!pointInPoly(x, z, site.campusOutline)) return false;
     for (const [zx, zz, rr] of detailZones) if (Math.hypot(x - zx, z - zz) < rr) return false;
+    if (avenueTrees.some(t => Math.hypot(x - t.point[0], z - t.point[1]) < 5.0)) return false;
     // Keep the gate approach clear for the formal avenue.
     if (distanceToPolyline(x, z, mainApproach) < 7.2) return false;
     if (distanceToPolyline(x, z, newMainRoad) < 5.4) return false;
@@ -2374,64 +2386,17 @@ export function buildCampus(scene, renderer, options = {}) {
     }
   }
 
-  // Formal avenue behind the main gate: matched shade trees on both sides of
-  // the axial walk. Other trees are kept out of this corridor by isFree().
-  const isAvenueFree = (x, z) => {
-    if (!pointInPoly(x, z, site.campusOutline)) return false;
-    if (footprintDistance(x, z, site.campusOutline) < 3.0) return false;
-    for (const b of site.buildings) {
-      if (pointInPoly(x, z, b.poly) || footprintDistance(x, z, b.poly) < 2.2) return false;
-    }
-    if (Math.hypot(x - site.track.center[0], z - site.track.center[1]) < 48) return false;
-    for (const c of site.courts) {
-      if (Math.abs(x - c.center[0]) < c.size[0] / 2 + 2 && Math.abs(z - c.center[1]) < c.size[1] / 2 + 2) return false;
-    }
-    for (const [zx, zz, rr] of detailZones) if (Math.hypot(x - zx, z - zz) < rr) return false;
-    if (distanceToPolyline(x, z, newMainRoad) < 5.0) return false;
-    return true;
-  };
-  const approachLength = mainApproach.slice(0, -1).reduce((sum, a, i) => {
-    const b = mainApproach[i + 1];
-    return sum + Math.hypot(b[0] - a[0], b[1] - a[1]);
-  }, 0);
-  for (let d = 10; d < approachLength - 10; d += 7.4) {
-    let acc = 0;
-    for (let i = 0; i < mainApproach.length - 1; i += 1) {
-      const a = mainApproach[i];
-      const b = mainApproach[i + 1];
-      const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (d <= acc + seg) {
-        const t = (d - acc) / seg;
-        const x = a[0] + (b[0] - a[0]) * t;
-        const z = a[1] + (b[1] - a[1]) * t;
-        const dx = (b[0] - a[0]) / seg;
-        const dz = (b[1] - a[1]) / seg;
-        for (const side of [-1, 1]) {
-          const tx = x - dz * avenueOffset * side;
-          const tz = z + dx * avenueOffset * side;
-          if (!isAvenueFree(tx, tz)) continue;
-          if (treePositions.some((p) => Math.hypot(p.x - tx, p.z - tz) < 4.3)) continue;
-          treePositions.push({ x: tx, z: tz, kind: 'broad', scale: 1, avenue: true });
-        }
-        break;
-      }
-      acc += seg;
-    }
-  }
+  // Main-approach jackfruit pairs; measured positions/count are not claimed.
+  avenueTrees.forEach((t, index) => treePositions.push({
+    x: t.point[0], z: t.point[1], kind: 'jackfruit', scale: 1, avenue: true, index, facing:t.facing
+  }));
 
   for (const p of treePositions) {
     let tree;
     if (p.kind === 'palm') {
       tree = createPalm(M, { height: rand(5.4, 7.4), lean: rand(0.25, 0.7), phase: rand(0, 10), scale: p.scale * 0.9 });
     } else if (p.avenue) {
-      tree = createCanopyTree(M, {
-        height: 6.1,
-        spread: 2.55,
-        phase: rand(0, 10),
-        hero: false,
-        blossom: false,
-        palette: 'deep'
-      });
+      tree = createJackfruit(rand(0, 10), p.index);
     } else {
       tree = createCanopyTree(M, {
         height: p.kind === 'hero' ? 8.2 : rand(4.4, 6.2),
@@ -2443,16 +2408,20 @@ export function buildCampus(scene, renderer, options = {}) {
       });
     }
     tree.position.set(p.x, 0.04, p.z);
-    tree.rotation.y = p.avenue ? rand(0.15, 0.45) : rand(0, TAU);
+    tree.rotation.y = p.avenue ? p.facing + Math.PI * (p.index % 2) : rand(0, TAU);
     tree.scale.multiplyScalar(p.kind === 'hero' ? 1 : p.avenue ? 0.96 : 0.82);
-    const crown = p.kind === 'hero' ? 5.3 : p.kind === 'palm' ? 2.6 : 2.55;
+    const crown = p.avenue ? JACKFRUIT.crown : p.kind === 'hero' ? 5.3 : p.kind === 'palm' ? 2.6 : 2.55;
     // Preserve the reference tree. Decorative crowns taper next to walls.
     const gap = Math.min(...buildingPolys.map((poly) => pointDistance([p.x, p.z], poly)));
     const trim = p.kind === 'hero' ? 1 : Math.min(1, (gap - 0.15) / crown);
     tree.scale.x *= trim;
     tree.scale.z *= trim;
-    vegetation.senior.push({ point: [p.x, p.z], crown: crown * trim, trunk: 0.28, landmark: p.kind === 'hero' });
+    vegetation.senior.push({ point: [p.x, p.z], crown: crown * trim, trunk: p.avenue ? JACKFRUIT.trunk : 0.28, landmark: p.kind === 'hero', species: p.kind });
     world.add(tree);
+    if (p.avenue) {
+      markSpot(tree, 'jackfruit', pickables);
+      if (!landmarkGroups.jackfruit) landmarkGroups.jackfruit = tree;
+    }
     if (tree.userData.sway) swayers.push(tree.userData.sway);
     treeContactShadows.push(addTreeContactShadow(world, M, p.x, p.z, p.kind === 'hero' ? 4.6 : 2.2, 0.26));
     if (p.kind === 'hero') {

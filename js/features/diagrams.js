@@ -224,6 +224,15 @@ export function diagramSVG(type, spot) {
     </svg>`;
   }
 
+  if (type === 'jackfruit') {
+    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
+      ${frame}<g class="dwg-line"><path d="M50 109H310M170 109V53L151 38M188 109V53L209 38"/>
+      <path d="M112 36Q104 18 143 20Q155 7 180 22Q203 8 218 23Q246 21 248 42Q236 62 213 53Q199 63 178 52Q151 63 132 53Q110 54 112 36Z"/>
+      <ellipse cx="164" cy="77" rx="7" ry="12"/><ellipse cx="195" cy="66" rx="7" ry="12"/><ellipse cx="194" cy="94" rx="6" ry="10"/></g>
+      ${label(20, 126, 'JACKFRUIT / 菠萝蜜')}${label(340, 126, '树干挂果', 'end')}
+    </svg>`;
+  }
+
   if (type === 'tree') {
     return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
       ${frame}

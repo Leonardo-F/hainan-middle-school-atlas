@@ -5778,6 +5778,30 @@ html.has-campus-mode { overflow: hidden; }
   }
 }
 
+/* Community form is independent of the canvas/editor and safe when offline. */
+.community-dialog {
+  width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px);
+  margin: auto; overflow: auto; box-sizing: border-box; padding: 22px;
+  border: 1px solid #b7ad98; background: #f6f0e3; color: #292f29;
+  border-radius: 4px; box-shadow: 0 16px 70px #14201845; z-index: 100;
+}
+.community-dialog::backdrop { background: #14201899; }
+.community-dialog header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.community-dialog h2 { font-size: 24px; margin: 0 0 4px; }
+.community-dialog p { line-height: 1.6; font-size: 13px; margin: 10px 0; }
+.community-dialog fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
+.community-dialog label { display: grid; gap: 5px; font-size: 13px; font-weight: 500; }
+.community-dialog input:not([type=checkbox]), .community-dialog textarea, .community-dialog select {
+  width: 100%; box-sizing: border-box; background: #fffdf7; border: 1px solid #b7ad98;
+  padding: 8px; min-height: 38px; font: inherit; color: inherit; border-radius: 3px;
+}
+.community-dialog .community-consent { display: flex; align-items: start; gap: 8px; line-height: 1.5; }
+.community-dialog input[type=checkbox] { flex: none; }
+.community-dialog button { color: #294d3a; border: 1px solid #91a391; background: #fffdf7; padding: 8px 13px; border-radius: 3px; }
+.community-dialog .community-submit { width: 100%; background: #345944; color: white; margin-top: 12px; }
+.community-dialog button:disabled { opacity: .52; cursor: not-allowed; }
+.community-dialog #communityStatus { padding: 9px; background: #e5e7d9; overflow-wrap: anywhere; }
+
 </style>
 </head>
 <body data-night="false">
@@ -6010,6 +6034,7 @@ html.has-campus-mode { overflow: hidden; }
             <div class="division-picker stage-tools" role="group" aria-label="图志活动">
               <button type="button" id="gameButton">取景簿</button>
               <button type="button" id="editorButton">编辑校园</button>
+              <button type="button" id="communityButton">共建海中</button>
             </div>
             </div>
           </div>
@@ -6341,6 +6366,27 @@ html.has-campus-mode { overflow: hidden; }
       <span class="site-footer__lead">一座校园，一段关于海中的记忆。</span>
       <span class="site-footer__meta mono">大路街 187 号 · 海口府城 <i>/</i> 建筑轮廓 © OpenStreetMap contributors · ODbL 1.0 <i>/</i> THREE.JS · WEBGL</span>
     </footer>
+
+    <dialog id="communityDialog" class="community-dialog" aria-labelledby="communityTitle">
+      <header>
+        <div><h2 id="communityTitle">共建海中</h2><p>校友资料与建筑纠错</p></div>
+        <button type="button" data-close-community aria-label="关闭投稿">关闭</button>
+      </header>
+      <p id="communityStatus" role="status" aria-live="polite">检查投稿服务…</p>
+      <form id="communityForm">
+        <fieldset>
+          <label>投稿类型<select name="category" required><option value="correction">建筑或布局纠错</option><option value="photo">历史或现状照片</option><option value="story">校园故事</option></select></label>
+          <label>地点<select name="location"><option value="other">校园其他地点 / 不确定</option></select></label>
+          <label>资料年份（可选）<input type="number" name="observed" min="1900" max="2100" placeholder="例如 2016"></label>
+          <label>说明<textarea name="details" required minlength="4" maxlength="2000" rows="4" placeholder="地点、变化、资料来源或你的回忆"></textarea></label>
+          <label>公开资料链接（可选）<input name="source" type="url" maxlength="500" placeholder="https://"></label>
+          <label>参考照片（可选，最多一张）<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <label class="community-consent"><input type="checkbox" name="consent" required> 我确认有权提供上述资料，且未包含可识别的未成年人面孔、联系方式等个人信息；仅供维护者审核，不会自动公开。</label>
+        </fieldset>
+        <div id="communityChallenge"></div>
+        <button class="community-submit" type="submit" disabled>提交审核</button>
+      </form>
+    </dialog>
 
     <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
     <div class="cursor" id="cursor" aria-hidden="true"><i></i></div>
@@ -46012,7 +46058,7 @@ void main() {
 	      ],
 	      "area": 168.9,
 	      "kind": "generic",
-	      "floors": 2,
+	      "floors": 4,
 	      "roof": 1,
 	      "style": "generic"
 	    },
@@ -46052,7 +46098,7 @@ void main() {
 	      ],
 	      "area": 186.9,
 	      "kind": "generic",
-	      "floors": 2,
+	      "floors": 4,
 	      "roof": 0,
 	      "style": "generic"
 	    },
@@ -48634,7 +48680,7 @@ void main() {
 	    },
 	    summary: '主教学楼东南侧的长条建筑，现作教师办公楼。',
 	    description:
-	      '办公楼（原 2 号教学楼）与主教学楼平行。朝学园的一侧设有开敞外廊，连续的浅色柱列和栏板遮住后退的房间外墙。两条浅色平顶连廊跨过学园接向主教学楼，另一条连廊通往科学馆。',
+	      '办公楼（原 2 号教学楼）与主教学楼平行。朝学园的一侧设有开敞外廊，连续的浅色柱列和栏板遮住后退的房间外墙。两条浅色平顶连廊跨过学园接向主教学楼，另一条连廊通往科学馆。校友提供的三维漫游视频显示前两条为多层开敞柱廊；模型按现有办公楼四层估绘，不代表精确层数。',
 	    facts: [
 	      ['类型', '教师办公楼'],
 	      ['前身', '原2号教学楼'],
@@ -49097,10 +49143,24 @@ void main() {
 	      ['数据', 'OpenStreetMap · Esri World Imagery']
 	    ],
 	    references: [juniorImagery]
+	  },
+	  {
+	    id: 'jackfruit',
+	    index: '27',
+	    name: '菠萝蜜树下',
+	    en: 'BENEATH THE JACKFRUIT TREES',
+	    kind: '北门主路 · 校园风景',
+	    anchor: [-30.64, 4.0, -60.06],
+	    camera: { position: [-35.5, 1.7, -70.3], target: [-22, 2.0, -56], fov: 55 },
+	    map: [-30.64, -60.06],
+	    diagram: 'jackfruit',
+	    summary: '校门至主教学楼的绿荫道，树干上结着菠萝蜜。',
+	    description: '参考校友提供的小红书三维漫游视频（Cyber Duskbin，约00:12–00:36），在既有主路两侧布置菠萝蜜树，独立程序化建模表现树干挂果和树荫。道路及建筑轮廓保持原样；树木数量、位置和尺寸是示意性园林布置，未实测。',
+	    facts: [['景观','菠萝蜜树与校道'], ['来源','校友提供的三维漫游参考'], ['精度','树位、数量与果实形态为估绘']]
 	  }
 	];
 
-	const TOUR_ORDER$1 = ['gate', 'fengqi', 'yanlin', 'hall1', 'science', 'art', 'hall3', 'gym', 'field', 'tree'];
+	const TOUR_ORDER$1 = ['gate', 'jackfruit', 'fengqi', 'yanlin', 'hall1', 'science', 'art', 'hall3', 'gym', 'field', 'tree'];
 
 	const SOURCES$1 = [
 	  {
@@ -49326,7 +49386,7 @@ void main() {
 	  return {
 	    id: `${district}:${b.id}`, district, sourceId: b.id, name: b.name || '未命名楼栋',
 	    model: junior ? b.id === 'teaching' ? 'teaching-wings' : b.roof : corridors.has(b.id) ? 'open-corridor' : b.style,
-	    center, length, width, angle, height: junior ? b.storeys * FLOOR$3 : namedHeights[landmarkId] ?? Math.max(2.8, b.floors * FLOOR$3 * 0.92),
+	    center, length, width, angle, height: junior ? b.storeys * FLOOR$3 : corridors.has(b.id) ? (b.id === '1165596686' ? 4 : 6.66) : namedHeights[landmarkId] ?? Math.max(2.8, b.floors * FLOOR$3 * 0.92),
 	    polygon, footprints: junior ? juniorMassing(b) : [polygon], areaMetres: area(polygon) * METRES_PER_UNIT ** 2,
 	    openPassage: corridors.has(b.id), landmarkId,
 	    evidence: sourceWay ? { level: 'mapped', id: `osm-way-${sourceWay}`, url: `https://www.openstreetmap.org/way/${sourceWay}` }
@@ -49352,7 +49412,7 @@ void main() {
 	const juniorLandmarks = new Set(['junior', ...juniorTour]);
 
 	const FUCHENG = {
-	  id: 'fucheng', metresPerUnit: METRES_PER_UNIT, sourceRevision: '2026-12-01',
+	  id: 'fucheng', metresPerUnit: METRES_PER_UNIT, sourceRevision: '2026-12-22-dev',
 	  center: SITE$1.center, sources: SOURCES$1,
 	  landmarks: LANDMARKS$1.map((spot) => ({ ...spot, district: juniorLandmarks.has(spot.id) ? 'junior' : 'senior' })),
 	  districts: {
@@ -58493,6 +58553,92 @@ void main() {
 	  return junior;
 	}
 
+	// Scene units (1 = 2 m). Trunks are outside the existing road and canopy
+	// may overhang it; neither the road nor a building footprint is relocated.
+	const JACKFRUIT = Object.freeze({ offset: 3.7, crown: 4.1, trunk: 0.38, spacing: 4.7 });
+	function jackfruitAvenue(site, roads, obstacles, exclusions = []) {
+	  const road = roads.northApproach;
+	  const points = road.pts;
+	  const length = points.slice(1).reduce((sum, b, i) => sum + distance(points[i], b), 0);
+	  const output = [];
+	  const clear = (p) => containsPoint(site.campusOutline, ...p)
+	    && nearestEdge(p, site.campusOutline).distance >= JACKFRUIT.crown
+	    && site.buildings.every(b => pointDistance(p, b.poly) >= JACKFRUIT.crown + 0.2)
+	    && Object.values(roads).every(r => polylineDistance(p, r.pts) >= r.width / 2 + JACKFRUIT.trunk + 0.25)
+	    && obstacles.every(o => distance(p, o.point) >= o.radius + JACKFRUIT.trunk + 0.6)
+	    && exclusions.every(([x,z,r]) => distance(p, [x,z]) >= r + JACKFRUIT.trunk)
+	    && distance(p, site.track.center) >= 48
+	    && site.courts.every(c => Math.abs(p[0]-c.center[0]) >= c.size[0]/2 + 2
+	      || Math.abs(p[1]-c.center[1]) >= c.size[1]/2 + 2)
+	    && output.every(t => distance(t.point, p) >= JACKFRUIT.spacing - 0.25);
+	  for (let d = 7; d < length - 8; d += JACKFRUIT.spacing) {
+	    let acc = 0;
+	    for (let i = 1; i < points.length; i += 1) {
+	      const a = points[i-1], b = points[i], len = distance(a,b);
+	      if (d <= acc + len && len > 0) {
+	        const dx = (b[0]-a[0])/len, dz = (b[1]-a[1])/len;
+	        const center = [a[0]+dx*(d-acc),a[1]+dz*(d-acc)];
+	        const pair = [-1,1].map(side => ({
+	          point: [center[0]-dz*JACKFRUIT.offset*side, center[1]+dx*JACKFRUIT.offset*side],
+	          side, station: d, facing: Math.atan2(dx, -dz)
+	        }));
+	        // Plant only complete pairs. Keep the crossing and monuments clear.
+	        if (pair.every(t => clear(t.point))) output.push(...pair);
+	        break;
+	      }
+	      acc += len;
+	    }
+	  }
+	  return output;
+	}
+
+	// Original procedural fruit geometry. No meshes or textures from reference video.
+
+	function createJackfruitFactory(materials) {
+	  const fruitGeo = new IcosahedronGeometry(1, 3);
+	  const pos = fruitGeo.attributes.position;
+	  // Small faceted bumps, deterministic for repeated builds and shared vertices.
+	  for (let i=0;i<pos.count;i++) {
+	    const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+	    const bump=1+0.028*Math.sin(x*43+y*29+z*37)*Math.cos(y*41-z*27);
+	    pos.setXYZ(i,x*bump,y*bump,z*bump);
+	  }
+	  fruitGeo.computeVertexNormals();
+	  const fruitMat = new MeshStandardMaterial({ color: 0x98ac41, roughness: 0.93, flatShading: true });
+	  fruitMat.name = 'jackfruit-skin';
+	  const stemGeo = new CylinderGeometry(0.023,0.035,0.18,6);
+	  const bark=materials.trunk;
+	  return (phase,index) => {
+	    const root=createCanopyTree(materials,{height:5.9,spread:2.25,phase,palette:'deep'});
+	    root.name='菠萝蜜树';
+	    const fruitGroup=new Group();
+	    fruitGroup.name='jackfruit trunk fruit';
+	    const fruitCount=3+index%3;
+	    fruitGroup.userData.fruitCount=fruitCount;
+	    for(let i=0;i<fruitCount;i++){
+	      const a=(i*2.34+index*0.71);
+	      const y=0.95+i*0.49;
+	      const radius=0.27+0.04*Math.sin(i);
+	      const fruit=new Mesh(fruitGeo,fruitMat);
+	      fruit.name='jackfruit';
+	      fruit.position.set(Math.cos(a)*radius,y,Math.sin(a)*radius);
+	      fruit.scale.set(0.12+0.017*(i%2),0.22+0.035*(i%3),0.12+0.017*(i%2));
+	      fruit.rotation.z=Math.cos(a)*-0.12;
+	      fruit.rotation.x=Math.sin(a)*0.12;
+	      fruit.castShadow=true;
+	      fruit.receiveShadow=true;
+	      fruitGroup.add(fruit);
+	      const stem=new Mesh(stemGeo,bark);
+	      stem.position.set(fruit.position.x*0.82,y+fruit.scale.y+0.045,fruit.position.z*0.82);
+	      stem.rotation.z=Math.cos(a)*0.52;
+	      stem.rotation.x=-Math.sin(a)*0.52;
+	      fruitGroup.add(stem);
+	    }
+	    root.add(fruitGroup);
+	    return root;
+	  };
+	}
+
 	const TAU$1 = Math.PI * 2;
 	const FLOOR = 1.8;            // one storey, scene units (≈3.6 m)
 	new Vector3(0, 1, 0);
@@ -59634,8 +59780,8 @@ void main() {
 	      const y = level * spacing;
 	      placeBox(arcade, span, 0.13, 0.93, M.whiteBand, mid, y, 2.55);
 	      if (level > 0) {
-	        // 二层连廊在两处接入，栏板在接入口两端收住。
-	        const railRuns = level === 1 ? [[start, -17.6], [-14.5, 7.6], [10.5, end]] : [[start, end]];
+	        // 多层连廊在两处接入，栏板在每层接入口两端收住。
+	        const railRuns = [[start, -17.6], [-14.5, 7.6], [10.5, end]];
 	        for (const [left, right] of railRuns) {
 	          const railMid = (left + right) / 2;
 	          placeBox(arcade, right - left, 0.39, 0.12, M.plasterPale, railMid, y + 0.13, 2.82);
@@ -60411,8 +60557,11 @@ void main() {
 	    plinth.position.y = 0.02;
 	    plinth.receiveShadow = true;
 	    group.add(plinth);
-	    // 两层通高柱廊：柱沿两条开敞长边对称布置
-	    const columnLevels = [{ y: 0.24, h: 1.5 }, { y: 1.9, h: 1.5 }];
+	    // 视频约 66–72 秒显示一、二号楼间为多层连廊；按现有办公楼四层层高控制，不改变两端坐标。
+	    const multi = b.id !== '1165596686';
+	    const slabYs = multi ? [1.62, 3.24, 4.86] : [1.74];
+	    const roofY = multi ? 6.48 : 3.38;
+	    const columnLevels = multi ? [0.24, 1.78, 3.40, 5.02].map((y,i) => ({ y, h: [1.38,1.46,1.46,1.46][i] })) : [{ y: 0.24, h: 1.5 }, { y: 1.9, h: 1.5 }];
 	    for (const e of longEdges) {
 	      let nx = -e.tz;
 	      let nz = e.tx;
@@ -60424,25 +60573,30 @@ void main() {
 	        const px = e.p[0] + (e.q[0] - e.p[0]) * t + nx * inset;
 	        const pz = e.p[1] + (e.q[1] - e.p[1]) * t + nz * inset;
 	        for (const level of columnLevels) {
-	          const col = new Mesh(new CylinderGeometry(0.085, 0.1, level.h, 8), M.plasterPale);
+	          const col = new Mesh(multi ? new BoxGeometry(0.20,level.h,0.20) : new CylinderGeometry(0.085, 0.1, level.h, 8), M.plasterPale);
 	          col.position.set(px, level.y + level.h / 2, pz);
 	          col.castShadow = true;
 	          group.add(col);
 	        }
 	      }
-	      // 二层栏板 + 木质扶手：沿两条开敞长边，读作教学楼外廊的延续
+	      // 各层栏板沿两条开敞长边，读作教学楼外廊的延续
 	      const yaw = -Math.atan2(e.tz, e.tx);
-	      placeBox(group, e.len * 0.92, 0.36, 0.1, M.whiteBand,
-	        e.mx + nx * inset, 2.02, e.mz + nz * inset, yaw);
-	      placeBox(group, e.len * 0.92, 0.08, 0.16, M.redWood,
-	        e.mx + nx * inset, 2.38, e.mz + nz * inset, yaw);
+	      for (const slabY of slabYs) {
+	        const railY = multi ? slabY + 0.16 : 2.02;
+	        placeBox(group, e.len * 0.92, 0.36, 0.1, M.whiteBand,
+	          e.mx + nx * inset, railY, e.mz + nz * inset, yaw);
+	        placeBox(group, e.len * 0.92, 0.08, 0.16, multi ? M.whiteBand : M.redWood,
+	          e.mx + nx * inset, railY + 0.36, e.mz + nz * inset, yaw);
+	      }
 	    }
-	    // 二层楼板（薄板放样，压住一层柱头）
-	    const slab = extrudePolygon(poly, 0.16, M.stoneLight, M.plasterWarm);
-	    slab.position.y = 1.74;
-	    slab.castShadow = true;
-	    slab.receiveShadow = true;
-	    group.add(slab);
+	    // 楼板（薄板放样，压住下层柱头）
+	    for (const slabY of slabYs) {
+	      const slab = extrudePolygon(poly, 0.16, M.stoneLight, M.plasterWarm);
+	      slab.position.y = slabY;
+	      slab.castShadow = true;
+	      slab.receiveShadow = true;
+	      group.add(slab);
+	    }
 	    if (b.id === '1165596686') {
 	      const roofGroup = new Group();
 	      roofGroup.position.set(c[0], 0, c[1]);
@@ -60458,7 +60612,7 @@ void main() {
 	    } else {
 	      const roof = extrudePolygon(poly, 0.18, M.plasterPale, M.whiteBand);
 	      roof.name = 'flat link roof';
-	      roof.position.y = 3.38;
+	      roof.position.y = roofY;
 	      group.add(roof);
 	    }
 	    world.add(group);
@@ -60792,7 +60946,8 @@ void main() {
 	  /* ---------------------------- trees ------------------------------- */
 	  const buildingPolys = site.buildings.map((b) => b.poly);
 	  const distanceToPolyline = (x, z, points) => polylineDistance([x, z], points);
-	  const avenueOffset = 5.6;
+	  const avenueTrees = jackfruitAvenue(site, SENIOR_ROADS, SENIOR_OBSTACLES, detailZones);
+	  const createJackfruit = createJackfruitFactory(M);
 	  const isFree = (x, z, pad = 2.2) => {
 	    for (const b of site.buildings) {
 	      if (pointInPoly(x, z, b.poly) || footprintDistance(x, z, b.poly) < pad) return false;
@@ -60803,6 +60958,7 @@ void main() {
 	    }
 	    if (!pointInPoly(x, z, site.campusOutline)) return false;
 	    for (const [zx, zz, rr] of detailZones) if (Math.hypot(x - zx, z - zz) < rr) return false;
+	    if (avenueTrees.some(t => Math.hypot(x - t.point[0], z - t.point[1]) < 5.0)) return false;
 	    // Keep the gate approach clear for the formal avenue.
 	    if (distanceToPolyline(x, z, mainApproach) < 7.2) return false;
 	    if (distanceToPolyline(x, z, newMainRoad) < 5.4) return false;
@@ -60852,64 +61008,17 @@ void main() {
 	    }
 	  }
 
-	  // Formal avenue behind the main gate: matched shade trees on both sides of
-	  // the axial walk. Other trees are kept out of this corridor by isFree().
-	  const isAvenueFree = (x, z) => {
-	    if (!pointInPoly(x, z, site.campusOutline)) return false;
-	    if (footprintDistance(x, z, site.campusOutline) < 3.0) return false;
-	    for (const b of site.buildings) {
-	      if (pointInPoly(x, z, b.poly) || footprintDistance(x, z, b.poly) < 2.2) return false;
-	    }
-	    if (Math.hypot(x - site.track.center[0], z - site.track.center[1]) < 48) return false;
-	    for (const c of site.courts) {
-	      if (Math.abs(x - c.center[0]) < c.size[0] / 2 + 2 && Math.abs(z - c.center[1]) < c.size[1] / 2 + 2) return false;
-	    }
-	    for (const [zx, zz, rr] of detailZones) if (Math.hypot(x - zx, z - zz) < rr) return false;
-	    if (distanceToPolyline(x, z, newMainRoad) < 5.0) return false;
-	    return true;
-	  };
-	  const approachLength = mainApproach.slice(0, -1).reduce((sum, a, i) => {
-	    const b = mainApproach[i + 1];
-	    return sum + Math.hypot(b[0] - a[0], b[1] - a[1]);
-	  }, 0);
-	  for (let d = 10; d < approachLength - 10; d += 7.4) {
-	    let acc = 0;
-	    for (let i = 0; i < mainApproach.length - 1; i += 1) {
-	      const a = mainApproach[i];
-	      const b = mainApproach[i + 1];
-	      const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
-	      if (d <= acc + seg) {
-	        const t = (d - acc) / seg;
-	        const x = a[0] + (b[0] - a[0]) * t;
-	        const z = a[1] + (b[1] - a[1]) * t;
-	        const dx = (b[0] - a[0]) / seg;
-	        const dz = (b[1] - a[1]) / seg;
-	        for (const side of [-1, 1]) {
-	          const tx = x - dz * avenueOffset * side;
-	          const tz = z + dx * avenueOffset * side;
-	          if (!isAvenueFree(tx, tz)) continue;
-	          if (treePositions.some((p) => Math.hypot(p.x - tx, p.z - tz) < 4.3)) continue;
-	          treePositions.push({ x: tx, z: tz, kind: 'broad', scale: 1, avenue: true });
-	        }
-	        break;
-	      }
-	      acc += seg;
-	    }
-	  }
+	  // Main-approach jackfruit pairs; measured positions/count are not claimed.
+	  avenueTrees.forEach((t, index) => treePositions.push({
+	    x: t.point[0], z: t.point[1], kind: 'jackfruit', scale: 1, avenue: true, index, facing:t.facing
+	  }));
 
 	  for (const p of treePositions) {
 	    let tree;
 	    if (p.kind === 'palm') {
 	      tree = createPalm(M, { height: rand(5.4, 7.4), lean: rand(0.25, 0.7), phase: rand(0, 10), scale: p.scale * 0.9 });
 	    } else if (p.avenue) {
-	      tree = createCanopyTree(M, {
-	        height: 6.1,
-	        spread: 2.55,
-	        phase: rand(0, 10),
-	        hero: false,
-	        blossom: false,
-	        palette: 'deep'
-	      });
+	      tree = createJackfruit(rand(0, 10), p.index);
 	    } else {
 	      tree = createCanopyTree(M, {
 	        height: p.kind === 'hero' ? 8.2 : rand(4.4, 6.2),
@@ -60921,16 +61030,20 @@ void main() {
 	      });
 	    }
 	    tree.position.set(p.x, 0.04, p.z);
-	    tree.rotation.y = p.avenue ? rand(0.15, 0.45) : rand(0, TAU$1);
+	    tree.rotation.y = p.avenue ? p.facing + Math.PI * (p.index % 2) : rand(0, TAU$1);
 	    tree.scale.multiplyScalar(p.kind === 'hero' ? 1 : p.avenue ? 0.96 : 0.82);
-	    const crown = p.kind === 'hero' ? 5.3 : p.kind === 'palm' ? 2.6 : 2.55;
+	    const crown = p.avenue ? JACKFRUIT.crown : p.kind === 'hero' ? 5.3 : p.kind === 'palm' ? 2.6 : 2.55;
 	    // Preserve the reference tree. Decorative crowns taper next to walls.
 	    const gap = Math.min(...buildingPolys.map((poly) => pointDistance([p.x, p.z], poly)));
 	    const trim = p.kind === 'hero' ? 1 : Math.min(1, (gap - 0.15) / crown);
 	    tree.scale.x *= trim;
 	    tree.scale.z *= trim;
-	    vegetation.senior.push({ point: [p.x, p.z], crown: crown * trim, trunk: 0.28, landmark: p.kind === 'hero' });
+	    vegetation.senior.push({ point: [p.x, p.z], crown: crown * trim, trunk: p.avenue ? JACKFRUIT.trunk : 0.28, landmark: p.kind === 'hero', species: p.kind });
 	    world.add(tree);
+	    if (p.avenue) {
+	      markSpot(tree, 'jackfruit', pickables);
+	      if (!landmarkGroups.jackfruit) landmarkGroups.jackfruit = tree;
+	    }
 	    if (tree.userData.sway) swayers.push(tree.userData.sway);
 	    treeContactShadows.push(addTreeContactShadow(world, M, p.x, p.z, p.kind === 'hero' ? 4.6 : 2.2, 0.26));
 	    if (p.kind === 'hero') {
@@ -65029,6 +65142,131 @@ void main() {
 	  };
 	}
 
+	// Public deployment configuration only. Keep disabled until the actual backend,
+	// CAPTCHA, private storage and review flow have passed end-to-end acceptance.
+	const COMMUNITY = Object.freeze({
+	  enabled: false,
+	  endpoint: '',  // https://<project-ref>.supabase.co/functions/v1/community-submit
+	  turnstileSiteKey: '' // public site key, never secret/service-role key
+	});
+
+	const MAX_IMAGE = 512 * 1024;
+	const liveCommunity = (config, protocol) => config.enabled === true && protocol === 'https:'
+	  && /^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/community-submit$/.test(config.endpoint)
+	  && /^[A-Za-z0-9_-]{10,100}$/.test(config.turnstileSiteKey);
+
+	async function compressPhoto(file) {
+	  if (!file) return '';
+	  if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024)
+	    throw new Error('请选择 12 MB 以内的 JPG、PNG 或 WebP 图片。');
+	  const bitmap = await createImageBitmap(file);
+	  try {
+	    if (bitmap.width * bitmap.height > 40e6) throw new Error('图片像素过大，请先缩小。');
+	    const canvas = document.createElement('canvas');
+	    const scale = Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+	    canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+	    canvas.height = Math.max(1,Math.round(bitmap.height*scale));
+	    const context=canvas.getContext('2d');
+	    context.fillStyle='#fff';
+	    context.fillRect(0,0,canvas.width,canvas.height);
+	    context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+	    for (const quality of [0.85,0.7,0.55,0.4]) {
+	      const encoded=canvas.toDataURL('image/jpeg',quality).split(',')[1];
+	      if (Math.ceil(encoded.length*3/4) <= MAX_IMAGE) return encoded;
+	    }
+	    throw new Error('压缩后仍超出 512 KB，请换一张图片。');
+	  } finally { bitmap.close(); }
+	}
+
+	let scriptPromise;
+	const initialized = new WeakSet();
+	function turnstileScript() {
+	  if (window.turnstile) return Promise.resolve(window.turnstile);
+	  if (!scriptPromise) scriptPromise=new Promise((resolve,reject)=>{
+	    const tag=document.createElement('script');
+	    tag.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+	    tag.async=true;
+	    const timer=setTimeout(()=>{tag.remove();scriptPromise=null;reject(new Error('验证服务加载超时，请稍后重试。'));},12000);
+	    tag.onload=()=>{clearTimeout(timer);window.turnstile ? resolve(window.turnstile) : reject(new Error('验证服务未就绪。'));};
+	    tag.onerror=()=>{clearTimeout(timer);tag.remove();scriptPromise=null;reject(new Error('无法加载验证服务。'));};
+	    document.head.append(tag);
+	  });
+	  return scriptPromise;
+	}
+
+	function setupCommunity(config=COMMUNITY) {
+	  const panel=document.getElementById('communityDialog');
+	  const form=document.getElementById('communityForm');
+	  const trigger=document.getElementById('communityButton');
+	  if (!panel || !form || !trigger || initialized.has(panel)) return;
+	  initialized.add(panel);
+	  const status=document.getElementById('communityStatus');
+	  const fields=panel.querySelector('fieldset');
+	  const submit=panel.querySelector('[type=submit]');
+	  const select=form.elements.location;
+	  const challenge=document.getElementById('communityChallenge');
+	  const enabled=liveCommunity(config,window.location.protocol);
+	  let widgetId, token='', busy=false, openGeneration=0;
+	  const tell=(message)=>{status.textContent=message;};
+	  const toggle=()=>{submit.disabled=!enabled || busy || !token;};
+	  for(const district of ['senior','junior']){
+	    const group=document.createElement('optgroup'); group.label=district==='senior'?'高中部':'初中部';
+	    for(const b of BUILDINGS.filter(item=>item.district===district && item.name!=='未命名楼栋' && !item.openPassage)){
+	      group.append(new Option(b.name,b.id));
+	    }
+	    for(const item of FUCHENG.landmarks.filter(item=>item.district===district && !BUILDINGS.some(b=>b.landmarkId===item.id))){
+	      group.append(new Option(item.name,'spot:'+item.id));
+	    }
+	    select.append(group);
+	  }
+	  fields.disabled=!enabled;
+	  toggle();
+	  trigger.addEventListener('click',async()=>{
+	    if (panel.open) return;
+	    panel.showModal();
+	    const generation=++openGeneration;
+	    if (!enabled) {tell('投稿后端尚未开放；校园浏览和编辑器仍可正常使用。');return;}
+	    tell('投稿仅对维护者可见。请先完成验证。');
+	    try {
+	      const api=await turnstileScript();
+	      if (!panel.open || generation!==openGeneration) return;
+	      if(widgetId!==undefined) api.remove(widgetId);
+	      widgetId=api.render(challenge,{sitekey:config.turnstileSiteKey,action:'community',
+	        callback:value=>{token=value;toggle();},
+	        'expired-callback':()=>{token='';toggle();tell('验证已过期，请重新验证。');},
+	        'error-callback':()=>{token='';toggle();tell('验证暂不可用，请稍后重试。');}
+	      });
+	    } catch(e) {if(panel.open && generation===openGeneration) tell(e.message);}
+	  });
+	  panel.querySelector('[data-close-community]').addEventListener('click',()=>panel.close());
+	  panel.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+	  panel.addEventListener('close',()=>{
+	    openGeneration++;
+	    token='';toggle();
+	    if(widgetId!==undefined){window.turnstile?.remove(widgetId);widgetId=undefined;}
+	  });
+	  form.addEventListener('submit',async event=>{
+	    event.preventDefault();
+	    if(!enabled || !token || busy || !form.reportValidity()) return;
+	    busy=true;toggle();fields.disabled=true;panel.querySelector('[data-close-community]').disabled=true;
+	    const value=name=>form.elements[name].value.trim();
+	    const proof={category:value('category'),location:value('location'),observed:value('observed'),
+	      details:value('details'),source:value('source'),consent:form.elements.consent.checked,token};
+	    try {
+	      tell('正在处理投稿图片…');
+	      proof.photo=await compressPhoto(form.elements.photo.files[0]);
+	      tell('正在提交…');
+	      const response=await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+	        body:JSON.stringify(proof),signal:AbortSignal.timeout(25000),credentials:'omit'});
+	      const data=await response.json();
+	      if(!response.ok || data.ok!==true || typeof data.id!=='string')
+	        throw new Error(response.status===429?'今日投稿额度已满，请稍后再试。':'提交未确认成功，请保留资料并稍后重试。');
+	      form.reset();tell('已收到投稿，等待人工审核。编号：'+data.id);
+	    } catch(e){tell(e.message==='The operation was aborted due to timeout'?'提交超时，请稍后重试。':e.message);}
+	    finally {busy=false;fields.disabled=false;panel.querySelector('[data-close-community]').disabled=false;token='';toggle();if(widgetId!==undefined)window.turnstile?.reset(widgetId);}
+	  });
+	}
+
 	const POSTCARDS = [
 	  {
 	    id: 'gate', title: '门额与檐口', hint: '找高中部西北边界上的入口。它与主教学楼之间有一条斜向校道。',
@@ -65784,6 +66022,15 @@ void main() {
       </g>
       ${label(20, 126, 'ELEVATION / 胡文虎体育馆')}
       ${label(342, 126, 'ARCHED WINDOWS', 'end')}
+    </svg>`;
+	  }
+
+	  if (type === 'jackfruit') {
+	    return `<svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMid meet">
+      ${frame}<g class="dwg-line"><path d="M50 109H310M170 109V53L151 38M188 109V53L209 38"/>
+      <path d="M112 36Q104 18 143 20Q155 7 180 22Q203 8 218 23Q246 21 248 42Q236 62 213 53Q199 63 178 52Q151 63 132 53Q110 54 112 36Z"/>
+      <ellipse cx="164" cy="77" rx="7" ry="12"/><ellipse cx="195" cy="66" rx="7" ry="12"/><ellipse cx="194" cy="94" rx="6" ry="10"/></g>
+      ${label(20, 126, 'JACKFRUIT / 菠萝蜜')}${label(340, 126, '树干挂果', 'end')}
     </svg>`;
 	  }
 
@@ -68393,6 +68640,7 @@ void main() {
 	/* ------------------------------------------------------------------ */
 
 	function setupUI() {
+	  setupCommunity();
 	  interactionHint.textContent = coarsePointer
 	    ? '单指旋转 · 双指缩放 · 轻触建筑'
 	    : '拖动旋转 · 滚轮缩放 · 点击建筑';
