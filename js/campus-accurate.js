@@ -3277,6 +3277,22 @@ export function buildCampus(scene, renderer, options = {}) {
     if (object.isMesh && object.userData?.spot) pickables.push(object);
   });
 
+  // Dedicated player avatar: never included in NPC routes or hit proxies.
+  const playerAvatar = createStudent(M, { gender: 'm', style: 'sport', backpack: true, skinIndex: 1 });
+  playerAvatar.name = 'controllable student';
+  playerAvatar.scale.setScalar(0.47);
+  playerAvatar.visible = false;
+  world.add(playerAvatar);
+  function setPlayerAvatar(player) {
+    playerAvatar.visible = Boolean(player?.visible);
+    if (!player) return;
+    playerAvatar.position.set(player.point[0], 0.06, player.point[1]);
+    playerAvatar.rotation.y = player.yaw + Math.PI;
+    const rig = playerAvatar.userData.walk, swing = player.moving ? Math.sin(player.phase) * 0.65 : 0;
+    rig.legs[0].rotation.x = swing; rig.legs[1].rotation.x = -swing;
+    rig.arms[0].rotation.x = -swing * 0.6; rig.arms[1].rotation.x = swing * 0.6;
+  }
+
   /* ------------------- interior visibility culling ------------------ */
   // The low-poly rooms sit inside solid shells. They are only visible when
   // the camera is inside a room, so hide their meshes for every exterior view.
@@ -3314,6 +3330,7 @@ export function buildCampus(scene, renderer, options = {}) {
       if (renderer) renderer.shadowMap.needsUpdate = true;
     },
     vegetation: () => structuredClone(vegetation),
+    setPlayerAvatar,
     setDivision(part) {
       senior.visible = part !== 'junior';
       seniorVisible = senior.visible;

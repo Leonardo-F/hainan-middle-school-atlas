@@ -11,12 +11,13 @@
     "serve": "python3 -m http.server 8080",
     "shots": "node tools/shot.mjs",
     "shots:update": "node tools/shot.mjs --update",
-    "test": "node --test tests/geometry.test.mjs tests/community.test.mjs",
+    "test": "node --test tests/geometry.test.mjs tests/community.test.mjs tests/player.test.mjs",
     "test:browser": "node tests/browser.mjs",
     "check:build": "node build.mjs --check",
     "test:mobile-map": "node tests/mobile-map.mjs",
     "test:overview": "node tests/overview-perf.mjs",
-    "test:dev-preview": "node tests/dev-preview.mjs"
+    "test:dev-preview": "node tests/dev-preview.mjs",
+    "test:player": "node tests/player-browser.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.65.0",

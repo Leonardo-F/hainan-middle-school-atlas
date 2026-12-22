@@ -230,6 +230,18 @@
           <div class="grain" aria-hidden="true"></div>
           <div class="markers" id="markers" aria-label="三维地标"></div>
           <div class="postcard-frame" id="postcardFrame" hidden aria-hidden="true"><i></i><i></i></div>
+        <section class="player-hud" id="playerHud" hidden aria-label="自由漫游控制">
+          <div class="player-top"><div><strong>校园漫游</strong><span id="playerHeading"></span></div>
+            <button type="button" id="playerPerspective" aria-pressed="false">第三人称</button>
+            <button type="button" id="playerExit">退出 · Esc</button>
+          </div>
+          <div class="player-crosshair" aria-hidden="true"></div>
+          <div class="player-bottom">
+            <div class="player-pad" aria-label="移动"><button data-player-key="w" aria-label="前进">↑</button><button data-player-key="a" aria-label="左移">←</button><button data-player-key="s" aria-label="后退">↓</button><button data-player-key="d" aria-label="右移">→</button></div>
+            <p class="player-help">W A S D 移动 · Q E / ← → 转身<br>拖动画面环视 · Shift 跑步</p>
+            <div class="player-turn"><button data-player-key="q" aria-label="左转">↶</button><button data-player-key="e" aria-label="右转">↷</button><button data-player-key="shift" aria-label="跑步">跑</button></div>
+          </div>
+        </section>
         </div>
 
         <div class="stage-title">
@@ -244,6 +256,7 @@
               <button type="button" data-division="both" aria-pressed="false">两区总览</button>
             </div>
             <div class="division-picker stage-tools" role="group" aria-label="图志活动">
+              <button type="button" id="playerButton">自由漫游</button>
               <button type="button" id="gameButton">取景簿</button>
               <button type="button" id="editorButton">编辑校园</button>
               <button type="button" id="communityButton">共建海中</button>
@@ -579,6 +592,14 @@
       <span class="site-footer__meta mono">大路街 187 号 · 海口府城 <i>/</i> 建筑轮廓 © OpenStreetMap contributors · ODbL 1.0 <i>/</i> THREE.JS · WEBGL</span>
     </footer>
 
+    <dialog id="playerDialog" class="community-dialog player-dialog" aria-labelledby="playerTitle">
+      <header><h2 id="playerTitle">自由漫游</h2><button type="button" id="playerCancel">关闭</button></header>
+      <label>选择校区<select id="playerPart"><option value="senior">高中部</option><option value="junior">初中部</option></select></label>
+      <canvas id="playerMap" width="520" height="360" aria-label="校园平面落点图"></canvas>
+      <p id="playerSpawnStatus" role="status" aria-live="polite"></p>
+      <div class="player-spawn-actions"><button type="button" id="playerGate">从校门出发</button><button type="button" id="playerSpawn" disabled>从此处出发</button></div>
+      <p>第一人称自由探索室外校园；可切换第三人称查看学生角色。</p>
+    </dialog>
     <dialog id="communityDialog" class="community-dialog" aria-labelledby="communityTitle">
       <header>
         <div><h2 id="communityTitle">共建海中</h2><p>校友资料与建筑纠错</p></div>

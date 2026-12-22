@@ -5802,6 +5802,44 @@ html.has-campus-mode { overflow: hidden; }
 .community-dialog button:disabled { opacity: .52; cursor: not-allowed; }
 .community-dialog #communityStatus { padding: 9px; background: #e5e7d9; overflow-wrap: anywhere; }
 
+/* A separate, opt-in outdoor student controller. */
+.player-dialog #playerMap { width:100%; height:auto; display:block; margin-top:12px; border:1px solid #9aa995; cursor:crosshair; touch-action:manipulation; }
+.player-spawn-actions { display:flex; gap:8px; }
+.player-spawn-actions button { flex:1; min-height:44px; }
+.player-spawn-actions #playerGate { color:#fff; background:#345944; }
+.player-hud { position:absolute; inset:0; z-index:25; pointer-events:none; color:#fff; font-family:inherit; }
+.player-hud[hidden] { display:none; }
+.player-top { position:absolute; top:12px; left:12px; right:12px; display:flex; align-items:center; gap:8px; }
+.player-top > div { margin-right:auto; background:#15251dd6; padding:7px 12px; border-radius:4px; display:grid; }
+.player-top strong { font-size:16px; }
+.player-top span { font-size:11px; }
+.player-hud button { pointer-events:auto; touch-action:none; user-select:none; color:#fff; background:#193226db; border:1px solid #c4d5bfa0; border-radius:6px; min-height:42px; padding:8px 12px; font:inherit; }
+.player-hud button.held { background:#b34c31; }
+.player-crosshair { position:absolute; top:50%; left:50%; width:8px; height:8px; border:1px solid #fff; border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 4px #000; }
+.player-bottom { display:flex; position:absolute; bottom:14px; left:12px; right:12px; align-items:end; justify-content:space-between; gap:8px; }
+.player-pad { display:grid; grid-template-columns:repeat(3,44px); gap:5px; }
+.player-pad button { padding:0; font-size:20px; }
+.player-pad button:first-child { grid-column:2; }
+.player-pad button:nth-child(2) { grid-column:1; }
+.player-turn { display:flex; gap:5px; }
+.player-turn button { min-width:44px; padding:5px; font-size:18px; }
+.player-help { background:#15251dbb; padding:7px 12px; border-radius:4px; font-size:12px; line-height:1.6; text-align:center; margin:0; }
+.is-player-view #scene { touch-action:none; cursor:grab; }
+.is-player-view #scene:active { cursor:grabbing; }
+@media(max-width:680px) {
+  .player-top { top:8px; left:8px; right:8px; gap:5px; }
+  .player-top button { padding:6px 8px; font-size:12px; }
+  .player-top strong { font-size:13px; }
+  .player-bottom { bottom:10px; left:8px; right:8px; }
+  .player-help { display:none; }
+  .player-pad { grid-template-columns:repeat(3,42px); }
+}
+/* Keep touch controls inside the actual 3D viewport, not below mobile page chrome. */
+.is-player-view .stage > :is(.stage-title,.stage-meta,.stage-rail,.command-dock,.pet-panel,.pet-recall,.light-panel,.map-panel,.stage-foot,.student-pick-hint) { visibility:hidden; }
+@media (max-width: 680px) {
+  html:not(.has-campus-mode) .app.is-player-view .stage > :is(.stage-title,.stage-meta,.stage-rail,.command-dock,.pet-panel,.pet-recall,.light-panel,.map-panel,.stage-foot,.student-pick-hint) { display:none; }
+}
+
 </style>
 </head>
 <body data-night="false">
@@ -6018,6 +6056,18 @@ html.has-campus-mode { overflow: hidden; }
           <div class="grain" aria-hidden="true"></div>
           <div class="markers" id="markers" aria-label="三维地标"></div>
           <div class="postcard-frame" id="postcardFrame" hidden aria-hidden="true"><i></i><i></i></div>
+        <section class="player-hud" id="playerHud" hidden aria-label="自由漫游控制">
+          <div class="player-top"><div><strong>校园漫游</strong><span id="playerHeading"></span></div>
+            <button type="button" id="playerPerspective" aria-pressed="false">第三人称</button>
+            <button type="button" id="playerExit">退出 · Esc</button>
+          </div>
+          <div class="player-crosshair" aria-hidden="true"></div>
+          <div class="player-bottom">
+            <div class="player-pad" aria-label="移动"><button data-player-key="w" aria-label="前进">↑</button><button data-player-key="a" aria-label="左移">←</button><button data-player-key="s" aria-label="后退">↓</button><button data-player-key="d" aria-label="右移">→</button></div>
+            <p class="player-help">W A S D 移动 · Q E / ← → 转身<br>拖动画面环视 · Shift 跑步</p>
+            <div class="player-turn"><button data-player-key="q" aria-label="左转">↶</button><button data-player-key="e" aria-label="右转">↷</button><button data-player-key="shift" aria-label="跑步">跑</button></div>
+          </div>
+        </section>
         </div>
 
         <div class="stage-title">
@@ -6032,6 +6082,7 @@ html.has-campus-mode { overflow: hidden; }
               <button type="button" data-division="both" aria-pressed="false">两区总览</button>
             </div>
             <div class="division-picker stage-tools" role="group" aria-label="图志活动">
+              <button type="button" id="playerButton">自由漫游</button>
               <button type="button" id="gameButton">取景簿</button>
               <button type="button" id="editorButton">编辑校园</button>
               <button type="button" id="communityButton">共建海中</button>
@@ -6367,6 +6418,14 @@ html.has-campus-mode { overflow: hidden; }
       <span class="site-footer__meta mono">大路街 187 号 · 海口府城 <i>/</i> 建筑轮廓 © OpenStreetMap contributors · ODbL 1.0 <i>/</i> THREE.JS · WEBGL</span>
     </footer>
 
+    <dialog id="playerDialog" class="community-dialog player-dialog" aria-labelledby="playerTitle">
+      <header><h2 id="playerTitle">自由漫游</h2><button type="button" id="playerCancel">关闭</button></header>
+      <label>选择校区<select id="playerPart"><option value="senior">高中部</option><option value="junior">初中部</option></select></label>
+      <canvas id="playerMap" width="520" height="360" aria-label="校园平面落点图"></canvas>
+      <p id="playerSpawnStatus" role="status" aria-live="polite"></p>
+      <div class="player-spawn-actions"><button type="button" id="playerGate">从校门出发</button><button type="button" id="playerSpawn" disabled>从此处出发</button></div>
+      <p>第一人称自由探索室外校园；可切换第三人称查看学生角色。</p>
+    </dialog>
     <dialog id="communityDialog" class="community-dialog" aria-labelledby="communityTitle">
       <header>
         <div><h2 id="communityTitle">共建海中</h2><p>校友资料与建筑纠错</p></div>
@@ -6784,7 +6843,7 @@ html.has-campus-mode { overflow: hidden; }
 
 	}
 
-	function clamp$4( value, min, max ) {
+	function clamp$5( value, min, max ) {
 
 		return Math.max( min, Math.min( max, value ) );
 
@@ -7072,7 +7131,7 @@ html.has-campus-mode { overflow: hidden; }
 		DEG2RAD: DEG2RAD,
 		RAD2DEG: RAD2DEG,
 		generateUUID: generateUUID,
-		clamp: clamp$4,
+		clamp: clamp$5,
 		euclideanModulo: euclideanModulo,
 		mapLinear: mapLinear,
 		inverseLerp: inverseLerp,
@@ -7460,7 +7519,7 @@ html.has-campus-mode { overflow: hidden; }
 
 			// clamp, to handle numerical problems
 
-			return Math.acos( clamp$4( theta, -1, 1 ) );
+			return Math.acos( clamp$5( theta, -1, 1 ) );
 
 		}
 
@@ -10043,7 +10102,7 @@ html.has-campus-mode { overflow: hidden; }
 
 		angleTo( q ) {
 
-			return 2 * Math.acos( Math.abs( clamp$4( this.dot( q ), -1, 1 ) ) );
+			return 2 * Math.acos( Math.abs( clamp$5( this.dot( q ), -1, 1 ) ) );
 
 		}
 
@@ -10861,7 +10920,7 @@ html.has-campus-mode { overflow: hidden; }
 
 			// clamp, to handle numerical problems
 
-			return Math.acos( clamp$4( theta, -1, 1 ) );
+			return Math.acos( clamp$5( theta, -1, 1 ) );
 
 		}
 
@@ -13338,7 +13397,7 @@ html.has-campus-mode { overflow: hidden; }
 
 				case 'XYZ':
 
-					this._y = Math.asin( clamp$4( m13, -1, 1 ) );
+					this._y = Math.asin( clamp$5( m13, -1, 1 ) );
 
 					if ( Math.abs( m13 ) < 0.9999999 ) {
 
@@ -13356,7 +13415,7 @@ html.has-campus-mode { overflow: hidden; }
 
 				case 'YXZ':
 
-					this._x = Math.asin( - clamp$4( m23, -1, 1 ) );
+					this._x = Math.asin( - clamp$5( m23, -1, 1 ) );
 
 					if ( Math.abs( m23 ) < 0.9999999 ) {
 
@@ -13374,7 +13433,7 @@ html.has-campus-mode { overflow: hidden; }
 
 				case 'ZXY':
 
-					this._x = Math.asin( clamp$4( m32, -1, 1 ) );
+					this._x = Math.asin( clamp$5( m32, -1, 1 ) );
 
 					if ( Math.abs( m32 ) < 0.9999999 ) {
 
@@ -13392,7 +13451,7 @@ html.has-campus-mode { overflow: hidden; }
 
 				case 'ZYX':
 
-					this._y = Math.asin( - clamp$4( m31, -1, 1 ) );
+					this._y = Math.asin( - clamp$5( m31, -1, 1 ) );
 
 					if ( Math.abs( m31 ) < 0.9999999 ) {
 
@@ -13410,7 +13469,7 @@ html.has-campus-mode { overflow: hidden; }
 
 				case 'YZX':
 
-					this._z = Math.asin( clamp$4( m21, -1, 1 ) );
+					this._z = Math.asin( clamp$5( m21, -1, 1 ) );
 
 					if ( Math.abs( m21 ) < 0.9999999 ) {
 
@@ -13428,7 +13487,7 @@ html.has-campus-mode { overflow: hidden; }
 
 				case 'XZY':
 
-					this._z = Math.asin( - clamp$4( m12, -1, 1 ) );
+					this._z = Math.asin( - clamp$5( m12, -1, 1 ) );
 
 					if ( Math.abs( m12 ) < 0.9999999 ) {
 
@@ -15063,8 +15122,8 @@ html.has-campus-mode { overflow: hidden; }
 
 			// h,s,l ranges are in 0.0 - 1.0
 			h = euclideanModulo( h, 1 );
-			s = clamp$4( s, 0, 1 );
-			l = clamp$4( l, 0, 1 );
+			s = clamp$5( s, 0, 1 );
+			l = clamp$5( l, 0, 1 );
 
 			if ( s === 0 ) {
 
@@ -15290,7 +15349,7 @@ html.has-campus-mode { overflow: hidden; }
 
 			ColorManagement.fromWorkingColorSpace( _color.copy( this ), colorSpace );
 
-			return Math.round( clamp$4( _color.r * 255, 0, 255 ) ) * 65536 + Math.round( clamp$4( _color.g * 255, 0, 255 ) ) * 256 + Math.round( clamp$4( _color.b * 255, 0, 255 ) );
+			return Math.round( clamp$5( _color.r * 255, 0, 255 ) ) * 65536 + Math.round( clamp$5( _color.g * 255, 0, 255 ) ) * 256 + Math.round( clamp$5( _color.b * 255, 0, 255 ) );
 
 		}
 
@@ -39558,7 +39617,7 @@ void main() {
 
 					vec.normalize();
 
-					const theta = Math.acos( clamp$4( tangents[ i - 1 ].dot( tangents[ i ] ), -1, 1 ) ); // clamp for floating pt errors
+					const theta = Math.acos( clamp$5( tangents[ i - 1 ].dot( tangents[ i ] ), -1, 1 ) ); // clamp for floating pt errors
 
 					normals[ i ].applyMatrix4( mat.makeRotationAxis( vec, theta ) );
 
@@ -39572,7 +39631,7 @@ void main() {
 
 			if ( closed === true ) {
 
-				let theta = Math.acos( clamp$4( normals[ 0 ].dot( normals[ segments ] ), -1, 1 ) );
+				let theta = Math.acos( clamp$5( normals[ 0 ].dot( normals[ segments ] ), -1, 1 ) );
 				theta /= segments;
 
 				if ( tangents[ 0 ].dot( vec.crossVectors( normals[ 0 ], normals[ segments ] ) ) > 0 ) {
@@ -41158,7 +41217,7 @@ void main() {
 
 			// clamp phiLength so it's in range of [ 0, 2PI ]
 
-			phiLength = clamp$4( phiLength, 0, Math.PI * 2 );
+			phiLength = clamp$5( phiLength, 0, Math.PI * 2 );
 
 			// buffers
 
@@ -45519,7 +45578,7 @@ void main() {
 			} else {
 
 				this.theta = Math.atan2( x, z );
-				this.phi = Math.acos( clamp$4( y / this.radius, -1, 1 ) );
+				this.phi = Math.acos( clamp$5( y / this.radius, -1, 1 ) );
 
 			}
 
@@ -61899,6 +61958,22 @@ void main() {
 	    if (object.isMesh && object.userData?.spot) pickables.push(object);
 	  });
 
+	  // Dedicated player avatar: never included in NPC routes or hit proxies.
+	  const playerAvatar = createStudent(M, { gender: 'm', style: 'sport', backpack: true, skinIndex: 1 });
+	  playerAvatar.name = 'controllable student';
+	  playerAvatar.scale.setScalar(0.47);
+	  playerAvatar.visible = false;
+	  world.add(playerAvatar);
+	  function setPlayerAvatar(player) {
+	    playerAvatar.visible = Boolean(player?.visible);
+	    if (!player) return;
+	    playerAvatar.position.set(player.point[0], 0.06, player.point[1]);
+	    playerAvatar.rotation.y = player.yaw + Math.PI;
+	    const rig = playerAvatar.userData.walk, swing = player.moving ? Math.sin(player.phase) * 0.65 : 0;
+	    rig.legs[0].rotation.x = swing; rig.legs[1].rotation.x = -swing;
+	    rig.arms[0].rotation.x = -swing * 0.6; rig.arms[1].rotation.x = swing * 0.6;
+	  }
+
 	  /* ------------------- interior visibility culling ------------------ */
 	  // The low-poly rooms sit inside solid shells. They are only visible when
 	  // the camera is inside a room, so hide their meshes for every exterior view.
@@ -61936,6 +62011,7 @@ void main() {
 	      if (renderer) renderer.shadowMap.needsUpdate = true;
 	    },
 	    vegetation: () => structuredClone(vegetation),
+	    setPlayerAvatar,
 	    setDivision(part) {
 	      senior.visible = part !== 'junior';
 	      seniorVisible = senior.visible;
@@ -65288,7 +65364,7 @@ void main() {
 	const MAP_SPOTS = ['gate', 'hall1', 'fengqi', 'field', 'junior-gate', 'junior-teaching', 'junior-field']
 	  .map((id) => LANDMARKS_BY_ID.get(id));
 
-	const clamp$3 = MathUtils.clamp;
+	const clamp$4 = MathUtils.clamp;
 	const degToRad = MathUtils.degToRad;
 
 	function drawWalkways(ctx, transform, roads, paper) {
@@ -65507,8 +65583,8 @@ void main() {
 	  }
 
 	  // view cone from current target toward the camera
-	  const tx = clamp$3(controls.target.x, SITE.bounds.xMin + 5, SITE.bounds.xMax - 5);
-	  const tz = clamp$3(controls.target.z, SITE.bounds.zMin + 5, SITE.bounds.zMax - 5);
+	  const tx = clamp$4(controls.target.x, SITE.bounds.xMin + 5, SITE.bounds.xMax - 5);
+	  const tz = clamp$4(controls.target.z, SITE.bounds.zMin + 5, SITE.bounds.zMax - 5);
 	  const angle = Math.atan2(camera.position.x - tx, camera.position.z - tz);
 	  const px = t.px(tx);
 	  const py = t.py(tz);
@@ -66265,7 +66341,7 @@ void main() {
 
 
 	const TAU = Math.PI * 2;
-	const clamp$2 = MathUtils.clamp;
+	const clamp$3 = MathUtils.clamp;
 
 	/* ------------------------------------------------------------------ */
 	/*  Public weather list（顺序 = UI 滑杆顺序，勿改 id）                  */
@@ -66978,14 +67054,14 @@ void main() {
 
 	  function tick(delta) {
 	    if (disposed || !hasScene) return;
-	    const dt = Number.isFinite(delta) ? clamp$2(delta, 0, 0.05) : 0.016;
+	    const dt = Number.isFinite(delta) ? clamp$3(delta, 0, 0.05) : 0.016;
 	    // main.js 会把 delta 钳到 0.055 s；在低帧率设备 / 无 GPU 的截图环境里，
 	    // 若天气过渡只按 dt 推进，2–4 s 的积雪渐入会变成几十秒的慢动作。
 	    // 过渡与闪电计时改用"真实墙钟（封顶 0.25 s）与 dt 的较大值"，粒子运动仍用 dt。
 	    const now = typeof performance !== 'undefined' ? performance.now() : 0;
 	    let wallDt = lastWallTime > 0 ? (now - lastWallTime) / 1000 : dt;
 	    lastWallTime = now;
-	    wallDt = Number.isFinite(wallDt) ? clamp$2(wallDt, 0, 0.25) : dt;
+	    wallDt = Number.isFinite(wallDt) ? clamp$3(wallDt, 0, 0.25) : dt;
 	    const tdt = Math.max(dt, wallDt);
 	    simTime += dt;
 	    uiTime += tdt;
@@ -67297,7 +67373,7 @@ void main() {
 	/*  工具                                                              */
 	/* ------------------------------------------------------------------ */
 
-	const clamp$1 = (value, min, max) => Math.min(max, Math.max(min, value));
+	const clamp$2 = (value, min, max) => Math.min(max, Math.max(min, value));
 
 	function easeInOutCubic(t) {
 	  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -67332,7 +67408,7 @@ void main() {
 	  return {
 	    position: toVec3(source.position, fb.position || [0, 30, 0]),
 	    target: toVec3(source.target, fb.target || [0, 0, 0]),
-	    fov: clamp$1(Number(source.fov) || Number(fb.fov) || 42, 18, 90)
+	    fov: clamp$2(Number(source.fov) || Number(fb.fov) || 42, 18, 90)
 	  };
 	}
 
@@ -67624,7 +67700,7 @@ void main() {
 	    return {
 	      playing,
 	      recording,
-	      progress: clamp$1(elapsed / safeTotal, 0, 1),
+	      progress: clamp$2(elapsed / safeTotal, 0, 1),
 	      time: elapsed,
 	      duration: total,
 	      index: currentShotIndex,
@@ -67691,7 +67767,7 @@ void main() {
 
 	  /** 采样 elapsed 时刻的机位与当前 shot（hold 期间做极轻微推近）。 */
 	  function sample(at) {
-	    const time = clamp$1(at, 0, total);
+	    const time = clamp$2(at, 0, total);
 	    let segment = segments[segments.length - 1];
 	    for (let i = 0; i < segments.length; i += 1) {
 	      if (time < segments[i].end) {
@@ -67703,7 +67779,7 @@ void main() {
 	    const view = normalizeView(shot.view, EXTERIOR.overview);
 
 	    if (segment.type === 'move') {
-	      const local = clamp$1((time - segment.start) / Math.max(0.001, segment.end - segment.start), 0, 1);
+	      const local = clamp$2((time - segment.start) / Math.max(0.001, segment.end - segment.start), 0, 1);
 	      const captionIndex = local < 0.39 ? Math.max(0, segment.shotIndex - 1) : segment.shotIndex;
 	      const eased = easeInOutCubic(local);
 	      const from = normalizeView(plan[segment.shotIndex - 1].view, view);
@@ -67720,7 +67796,7 @@ void main() {
 	    }
 
 	    // hold：定格，并沿看线做 1.2% 的缓慢推近，让画面「有呼吸」。
-	    const local = clamp$1((time - segment.start) / Math.max(0.001, segment.end - segment.start), 0, 1);
+	    const local = clamp$2((time - segment.start) / Math.max(0.001, segment.end - segment.start), 0, 1);
 	    const drift = easeInOutCubic(local) * 0.012;
 	    return {
 	      shot,
@@ -67737,12 +67813,12 @@ void main() {
 	    if (disposed || !playing || paused) return;
 	    const rawDelta = lastTimestamp ? (timestamp - lastTimestamp) / 1000 : 0;
 	    lastTimestamp = timestamp;
-	    elapsed += clamp$1(rawDelta, 0, 0.25);
+	    elapsed += clamp$2(rawDelta, 0, 0.25);
 
 	    const sampleNow = sample(elapsed);
 	    applyView(sampleNow);
 	    currentShotIndex = sampleNow.index;
-	    emit({ wash: clamp$1(sampleNow.wash || 0, 0, 1) });
+	    emit({ wash: clamp$2(sampleNow.wash || 0, 0, 1) });
 
 	    if (elapsed >= total) {
 	      finishPlayback();
@@ -67903,7 +67979,7 @@ void main() {
 	    paused = true;
 	    if (rafId) cancelAnimationFrame(rafId);
 	    rafId = 0;
-	    elapsed = clamp$1(Number(seconds) || 0, 0, total);
+	    elapsed = clamp$2(Number(seconds) || 0, 0, total);
 	    const at = sample(elapsed);
 	    applyView(at);
 	    currentShotIndex = at.index;
@@ -67933,7 +68009,7 @@ void main() {
 	    pause,
 	    resume,
 	    seek,
-	    getProgress: () => (total ? clamp$1(elapsed / total, 0, 1) : 0),
+	    getProgress: () => (total ? clamp$2(elapsed / total, 0, 1) : 0),
 	    isRecording: () => recording,
 	    getDuration: () => total,
 	    getTime: () => elapsed,
@@ -67953,6 +68029,170 @@ void main() {
 	      }));
 	    }
 	  };
+	}
+
+	// Outdoor, ground-level movement in the atlas's X/Z coordinate system.
+	const PLAYER_RADIUS = 0.24;
+	const EYE_HEIGHT = 0.85;
+	function playerNavigation(district, trees = []) {
+	  return createNavigation({
+	    ...district, obstacles: [...district.obstacles, ...trees.map(t => ({ point: t.point, radius: t.trunk }))]
+	  });
+	}
+	function gateSpawn(district, navigation, part) {
+	  const road = district.roads.find(r => r.id === (part === 'junior' ? 'junior-entrance' : 'senior-north-approach'));
+	  const [a,b] = road.pts, dx = b[0]-a[0], dz = b[1]-a[1];
+	  const length = Math.hypot(dx,dz), yaw = Math.atan2(-dx,-dz);
+	  // Spawn just inside the gate facing into campus, never in the gate shell.
+	  for (let d=2; d<=length+6; d+=0.25) {
+	    const point = [a[0]+dx*d/length, a[1]+dz*d/length];
+	    const ahead = [point[0]+dx/length,point[1]+dz/length];
+	    if (navigation.clearPoint(point,PLAYER_RADIUS) && navigation.clearSegment(point,ahead,PLAYER_RADIUS)) return {point,yaw};
+	  }
+	  return null;
+	}
+	function walkPlayer(point, yaw, forward, strafe, running, dt, navigation) {
+	  const norm = Math.max(1,Math.hypot(forward,strafe));
+	  // One scene unit is about two metres; 1.5 m/s walk, 3.2 m/s run.
+	  const distance = Math.max(0,Math.min(dt,0.055)) * (running ? 1.6 : 0.75) / norm;
+	  const dx = (-Math.sin(yaw)*forward + Math.cos(yaw)*strafe)*distance;
+	  const dz = (-Math.cos(yaw)*forward - Math.sin(yaw)*strafe)*distance;
+	  if (!distance || (!dx && !dz)) return point;
+	  const full = [point[0]+dx,point[1]+dz];
+	  if (navigation.clearSegment(point,full,PLAYER_RADIUS)) return full;
+	  // Axis slide keeps glancing motion along walls instead of trapping the player.
+	  const x = [point[0]+dx,point[1]], z = [point[0],point[1]+dz];
+	  for (const candidate of Math.abs(dx)>=Math.abs(dz) ? [x,z] : [z,x]) {
+	    if (navigation.clearSegment(point,candidate,PLAYER_RADIUS)) return candidate;
+	  }
+	  return point;
+	}
+
+	const KEYS = new Set(['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright','shift']);
+	const clamp$1 = (n,min,max) => Math.max(min,Math.min(max,n));
+	function createPlayer({ canvas, app, camera, controls, getCampus, getDivision, beforeStart, afterExit, onDialog }) {
+	  const $ = id => document.getElementById(id);
+	  const dialog = $('playerDialog'), picker = $('playerMap'), hud = $('playerHud'), partSelect = $('playerPart');
+	  const status = $('playerSpawnStatus'), spawn = $('playerSpawn'), gate = $('playerGate');
+	  const mode = $('playerPerspective'), heading = $('playerHeading'), keys = new Set(), pointers = new Map();
+	  let player = null, choice = null, nav = null, transform = null, drag = null, saved = null;
+	  const district = () => FUCHENG.districts[partSelect.value];
+	  const clear = () => { keys.clear(); pointers.clear(); drag = null; hud.querySelectorAll('[data-player-key]').forEach(b=>b.classList.remove('held')); };
+	  const held = (...names) => names.some(n=>keys.has(n)||[...pointers.values()].includes(n));
+	  const route = (ctx,t,pts,close=false) => {ctx.beginPath(); pts.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](t.px(p[0]),t.py(p[1]))); if(close)ctx.closePath();};
+	  function draw() {
+	    const d = district(), ctx=picker.getContext('2d'), w=picker.width,h=picker.height;
+	    transform=mapTransform(w,h,d.bounds);
+	    const t=transform;
+	    ctx.fillStyle='#deddd0';ctx.fillRect(0,0,w,h);
+	    route(ctx,t,d.outline,true);ctx.fillStyle='#b5c7a5';ctx.fill();ctx.strokeStyle='#63785e';ctx.lineWidth=2;ctx.stroke();
+	    for(const r of d.roads){route(ctx,t,r.pts);ctx.strokeStyle='#f4ede0';ctx.lineWidth=Math.max(3,r.width*t.s);ctx.stroke();}
+	    for(const b of d.buildings)for(const poly of b.footprints){route(ctx,t,poly,true);ctx.fillStyle=b.openPassage?'#b7a58a':'#897d6b';ctx.fill();}
+	    for(const tree of getCampus().vegetation()[partSelect.value]){ctx.beginPath();ctx.arc(t.px(tree.point[0]),t.py(tree.point[1]),Math.max(1.5,t.s*tree.trunk),0,Math.PI*2);ctx.fillStyle='#4e7650';ctx.fill();}
+	    // Key landmarks orient the map without turning an outdoor spawn into a building selection.
+	    const named = new Set(['gate','fengqi','yanlin','hall1','science','gym','field','jackfruit','southgate','junior-gate','junior-teaching','junior-field']);
+	    ctx.font='12px sans-serif';ctx.textAlign='center';ctx.lineJoin='round';
+	    for(const spot of FUCHENG.landmarks){
+	      if(spot.district!==partSelect.value||!named.has(spot.id))continue;
+	      const [x,,z]=spot.anchor, px=t.px(x),py=t.py(z)-8;
+	      ctx.strokeStyle='#f5efe4';ctx.lineWidth=3;ctx.strokeText(spot.name,px,py);
+	      ctx.fillStyle='#253c30';ctx.fillText(spot.name,px,py);
+	    }
+	    ctx.textAlign='left';
+	    const g=gateSpawn(d,nav,partSelect.value);
+	    if(g){ctx.beginPath();ctx.arc(t.px(g.point[0]),t.py(g.point[1]),5,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#345944';ctx.lineWidth=2;ctx.stroke();}
+	    if(choice){ctx.beginPath();ctx.arc(t.px(choice.point[0]),t.py(choice.point[1]),7,0,Math.PI*2);ctx.fillStyle='#b34c31';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke();}
+	    ctx.fillStyle='#304638';ctx.font='bold 14px sans-serif';ctx.fillText('↑ 北',10,20);
+	  }
+	  function resetChoice(){
+	    choice=null; nav=playerNavigation(district(),getCampus().vegetation()[partSelect.value]);
+	    gate.disabled=!gateSpawn(district(),nav,partSelect.value);spawn.disabled=true;
+	    status.textContent='可以从校门出发，也可以点选地图上的空地。';draw();
+	  }
+	  function open(){
+	    if(player||dialog.open)return;
+	    partSelect.value=getDivision()==='junior'?'junior':'senior';
+	    resetChoice();onDialog(true);dialog.showModal();
+	  }
+	  function enter(selected) {
+	    if(!selected||!nav.clearPoint(selected.point,PLAYER_RADIUS))return;
+	    const part=partSelect.value,navigation=nav;
+	    dialog.close();onDialog(false);
+	    beforeStart(part);
+	    saved={position:camera.position.clone(),target:controls.target.clone(),quaternion:camera.quaternion.clone(),fov:camera.fov,enabled:controls.enabled,damping:controls.enableDamping};
+	    // Drain residual orbit damping before restoring the saved pose on exit.
+	    controls.enableDamping=false;controls.update();controls.enabled=false;
+	    player={part, navigation,point:[...selected.point],yaw:selected.yaw,pitch:0,third:false,phase:0,moving:false};
+	    clear();app.classList.add('is-student-view','is-player-view');document.body.classList.add('is-student-view');
+	    hud.hidden=false;canvas.scrollIntoView({block:'center',behavior:'instant'});mode.textContent='第三人称';mode.setAttribute('aria-pressed','false');camera.fov=66;camera.updateProjectionMatrix();
+	    update(0);$('playerExit').focus({preventScroll:true});
+	  }
+	  function exit() {
+	    if(dialog.open){dialog.close();onDialog(false);}
+	    if(!player)return;
+	    player=null;clear();getCampus().setPlayerAvatar(null);
+	    hud.hidden=true;app.classList.remove('is-student-view','is-player-view');document.body.classList.remove('is-student-view');
+	    camera.position.copy(saved.position);camera.quaternion.copy(saved.quaternion);controls.target.copy(saved.target);camera.fov=saved.fov;
+	    camera.updateProjectionMatrix();controls.update();controls.enableDamping=saved.damping;controls.enabled=saved.enabled;
+	    saved=null;afterExit();$('playerButton').focus({preventScroll:true});
+	  }
+	  function update(dt) {
+	    if(!player)return;
+	    const p=player;
+	    p.yaw+=(Number(held('q','arrowleft'))-Number(held('e','arrowright')))*1.9*dt;
+	    p.yaw=Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw));
+	    const forward=Number(held('w','arrowup'))-Number(held('s','arrowdown'));
+	    const strafe=Number(held('d'))-Number(held('a'));
+	    const previous=p.point;p.point=walkPlayer(p.point,p.yaw,forward,strafe,held('shift'),dt,p.navigation);
+	    const moved=Math.hypot(p.point[0]-previous[0],p.point[1]-previous[1]);
+	    p.moving=moved>1e-6;p.phase+=moved*18;
+	    const [x,z]=p.point, fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
+	    camera.position.set(x,EYE_HEIGHT,z);
+	    if(p.third){
+	      // Retreat only along a clear segment; don't place the camera behind a wall.
+	      for(let d=2.6;d>=0.5;d-=0.2){
+	        const back=[x-fx*d,z-fz*d];
+	        if(p.navigation.clearSegment(p.point,back,PLAYER_RADIUS)){camera.position.set(back[0],2.0,back[1]);break;}
+	      }
+	    }
+	    const thirdVisible=p.third&&camera.position.y>1;
+	    if(thirdVisible)camera.lookAt(x+fx*2,0.9+Math.tan(p.pitch)*2,z+fz*2);
+	    else camera.quaternion.setFromEuler(new Euler(p.pitch,p.yaw,0,'YXZ'));
+	    getCampus().setPlayerAvatar({point:p.point,yaw:p.yaw,visible:thirdVisible,phase:p.phase,moving:p.moving});
+	    const compass=['北','东北','东','东南','南','西南','西','西北'];
+	    heading.textContent=(p.part==='junior'?'初中部':'高中部')+' · '+compass[Math.round(((360-p.yaw*180/Math.PI)%360)/45)%8];
+	  }
+	  function keyDown(event){
+	    if(!player)return false;
+	    if(event.key==='Escape'){event.preventDefault();exit();return true;}
+	    const key=event.key.toLowerCase();
+	    if(KEYS.has(key)&&!event.ctrlKey&&!event.metaKey&&!event.altKey){keys.add(key);event.preventDefault();}
+	    return true;
+	  }
+	  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+	  window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+	  $('playerButton').addEventListener('click',open);
+	  $('playerCancel').addEventListener('click',()=>dialog.close());
+	  dialog.addEventListener('close',()=>{if(!dialog.open)onDialog(false);});
+	  partSelect.addEventListener('change',resetChoice);
+	  picker.addEventListener('click',event=>{
+	    const rect=picker.getBoundingClientRect(),point=transform.xz((event.clientX-rect.left)/rect.width*picker.width,(event.clientY-rect.top)/rect.height*picker.height);
+	    if(!nav.clearPoint(point,PLAYER_RADIUS)){choice=null;spawn.disabled=true;status.textContent='这里是建筑、障碍或校园边界，请重新选择空地。';}
+	    else {choice={point,yaw:0};spawn.disabled=false;status.textContent='落点有效。点击「从此处出发」进入。';}
+	    draw();
+	  });
+	  gate.addEventListener('click',()=>enter(gateSpawn(district(),nav,partSelect.value)));
+	  spawn.addEventListener('click',()=>enter(choice));
+	  $('playerExit').addEventListener('click',exit);
+	  mode.addEventListener('click',()=>{if(!player)return;player.third=!player.third;mode.textContent=player.third?'第一人称':'第三人称';mode.setAttribute('aria-pressed',String(player.third));update(0);});
+	  canvas.addEventListener('pointerdown',e=>{if(!player||drag||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);},true);
+	  canvas.addEventListener('pointermove',e=>{if(!player||drag?.id!==e.pointerId)return;e.preventDefault();e.stopImmediatePropagation();player.yaw-=(e.clientX-drag.x)*0.006;player.pitch=clamp$1(player.pitch-(e.clientY-drag.y)*0.005,-1.1,1.1);drag={id:e.pointerId,x:e.clientX,y:e.clientY};update(0);},true);
+	  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null;});
+	  for(const button of hud.querySelectorAll('[data-player-key]')){
+	    button.addEventListener('pointerdown',e=>{if(!player)return;e.preventDefault();button.setPointerCapture(e.pointerId);pointers.set(e.pointerId,button.dataset.playerKey);button.classList.add('held');});
+	    for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,e=>{pointers.delete(e.pointerId);button.classList.remove('held');});
+	  }
+	  return {open,exit,update,keyDown,get active(){return !!player;},get snapshot(){return player?{part:player.part,point:[...player.point],yaw:player.yaw,pitch:player.pitch,third:player.third,moving:player.moving}:null;}};
 	}
 
 	/* ------------------------------------------------------------------ */
@@ -68125,6 +68365,7 @@ void main() {
 	let renderer;
 	let controls;
 	let campus;
+	let playerController;
 	let weather;
 	let film;
 	let pet;
@@ -68388,6 +68629,8 @@ void main() {
 	      get weatherId() { return state.weatherId; },
 	      get film() { return film; },
 	      get pet() { return pet; },
+	      get playerState() { return playerController?.snapshot ?? null; },
+	      ...(STILL ? { stepPlayer: (frames = 1) => { for (let i=0;i<frames;i++) playerController?.update(0.055); renderer.render(scene,camera); } } : {}),
 	      get studentFollow() { return state.studentFollow; },
 	      startStudentView,
 	      exitStudentView,
@@ -68572,6 +68815,7 @@ void main() {
 	}
 
 	function openCover({ initial = false } = {}) {
+	  if (playerController?.active) playerController.exit();
 	  if (!loading || workspaceMode) return;
 	  if (film?.isPlaying?.()) stopFilm({ silent: true });
 	  if (state.tourActive) stopTour();
@@ -68764,6 +69008,7 @@ void main() {
 	}
 
 	function showDivision(part, { moveCamera = true } = {}) {
+	  if (playerController?.active) playerController.exit();
 	  markInteracted();
 	  if (film?.isPlaying?.()) stopFilm({ silent: true });
 	  if (state.studentFollow) exitStudentView({ silent: true });
@@ -69143,6 +69388,7 @@ void main() {
 	}
 
 	function startStudentView(studentId) {
+	  if (playerController?.active) playerController.exit();
 	  if (!campus?.studentAt) return;
 	  const walker = campus.studentAt(studentId);
 	  if (!walker) return;
@@ -69412,6 +69658,7 @@ void main() {
 	}
 
 	function openWorkspaceMode(name) {
+	  if (playerController?.active) playerController.exit();
 	  if (workspaceMode || state.coverOpen || state.switching || film?.isPlaying?.() || state.modalOpen) return;
 	  const panel = $(name === 'editor' ? '#editorPanel' : '#postcardPanel');
 	  workspaceMode = {
@@ -69479,6 +69726,19 @@ void main() {
 	}
 
 	function setupEvents() {
+	  playerController = createPlayer({
+	    canvas, app, camera, controls, getCampus: () => campus, getDivision: () => division,
+	    onDialog: open => { state.modalOpen = open; setModalCursor(open); },
+	    beforeStart: part => {
+	      if (film?.isPlaying?.()) stopFilm({silent:true});
+	      if (state.studentFollow) exitStudentView({silent:true});
+	      setStudentPickMode(false); exitLookMode(); stopTour(); closeSpot({stop:true}); setPetPanel(false);
+	      if (division !== part) { showDivision(part, {moveCamera:false}); flyTo(getOverviewView(),0); }
+	      cancelCameraTween(); pet?.setSuppressed(true); markInteracted();
+
+	    },
+	    afterExit: () => { pet?.setSuppressed(false); markInteracted(); showToast('已退出自由漫游'); }
+	  });
 	  window.addEventListener('resize', resize);
 	  // 真正离开页面时释放天气层；bfcache 恢复（persisted）时不销毁。
 	  window.addEventListener('pagehide', (event) => {
@@ -69522,7 +69782,7 @@ void main() {
 	  });
 
 	  canvas.addEventListener('pointermove', (event) => {
-	    if (workspaceMode || !hasCustomCursor || event.pointerType !== 'mouse') return;
+	    if (workspaceMode || playerController?.active || !hasCustomCursor || event.pointerType !== 'mouse') return;
 	    const now = performance.now();
 	    if (now - lastHoverRay < 90 || isPointerDown) return;
 	    lastHoverRay = now;
@@ -69740,6 +70000,7 @@ void main() {
 	}
 
 	function handleKeyDown(event) {
+	  if (playerController?.keyDown(event)) return;
 	  if (workspaceMode) {
 	    if (event.key === 'Escape') {
 	      if (workspaceMode.name === 'game') workspaceModes.game.escape();
@@ -69857,6 +70118,7 @@ void main() {
 	}
 
 	function openSpot(id, options = {}) {
+	  if (playerController?.active) playerController.exit();
 	  closePhotoViewer();
 	  if (state.studentFollow) exitStudentView();
 	  exitLookMode();
@@ -70007,6 +70269,7 @@ void main() {
 	}
 
 	function startTour() {
+	  if (playerController?.active) playerController.exit();
 	  if (state.studentFollow) exitStudentView();
 	  exitLookMode();
 	  if (state.tourActive) return;
@@ -70222,6 +70485,7 @@ void main() {
 	 * 构建新场景 → 重置相机与日照 → 规范化 URL → toast。
 	 */
 	function switchCampus(nextId) {
+	  if (playerController?.active) playerController.exit();
 	  if (state.studentFollow) exitStudentView();
 	  exitLookMode();
 	  if (state.switching) return;
@@ -70363,6 +70627,7 @@ void main() {
 	}
 
 	function handleCanvasClick(clientX, clientY) {
+	  if (playerController?.active) return;
 	  setPointerNdc(clientX, clientY);
 	  if (pet?.hitTest(null, pointerNdc)) {
 	    if (pet.pet()) showToast('海海很喜欢被摸头');
@@ -70687,6 +70952,7 @@ void main() {
 	}
 
 	function startFilm(options = {}) {
+	  if (playerController?.active) playerController.exit();
 	  if (division === 'junior' || workspaceMode || state.coverOpen) return false;
 	  if (state.studentFollow) exitStudentView();
 	  exitLookMode();
@@ -71091,7 +71357,9 @@ void main() {
 	  campus.updateInteriorVisibility?.(camera);
 	  // 影片期间相机由 js/film.js 驱动；学生视角期间相机跟随学生；
 	  // 两者都跳过补间、OrbitControls 回写与边界钳制。
-	  if (state.studentFollow) {
+	  if (playerController?.active) {
+	    playerController.update(delta);
+	  } else if (state.studentFollow) {
 	    updateStudentView();
 	  } else if (state.lookMode) {
 	    updateLookMode();

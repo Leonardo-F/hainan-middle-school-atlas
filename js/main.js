@@ -12,6 +12,7 @@ import { diagramSVG } from './features/diagrams.js';
 import { WEATHERS, createWeather } from './weather.js';
 import { createFilm, FILM_TITLE } from './film.js';
 import { drawCampusMap, mapTransform } from './features/campus-map.js';
+import { createPlayer } from './features/player.js';
 import { containsPoint } from './core/geometry.js';
 
 /* ------------------------------------------------------------------ */
@@ -184,6 +185,7 @@ let camera;
 let renderer;
 let controls;
 let campus;
+let playerController;
 let weather;
 let film;
 let pet;
@@ -447,6 +449,8 @@ async function boot() {
       get weatherId() { return state.weatherId; },
       get film() { return film; },
       get pet() { return pet; },
+      get playerState() { return playerController?.snapshot ?? null; },
+      ...(STILL ? { stepPlayer: (frames = 1) => { for (let i=0;i<frames;i++) playerController?.update(0.055); renderer.render(scene,camera); } } : {}),
       get studentFollow() { return state.studentFollow; },
       startStudentView,
       exitStudentView,
@@ -631,6 +635,7 @@ function syncCoverCta() {
 }
 
 function openCover({ initial = false } = {}) {
+  if (playerController?.active) playerController.exit();
   if (!loading || workspaceMode) return;
   if (film?.isPlaying?.()) stopFilm({ silent: true });
   if (state.tourActive) stopTour();
@@ -823,6 +828,7 @@ function applyDivision() {
 }
 
 function showDivision(part, { moveCamera = true } = {}) {
+  if (playerController?.active) playerController.exit();
   markInteracted();
   if (film?.isPlaying?.()) stopFilm({ silent: true });
   if (state.studentFollow) exitStudentView({ silent: true });
@@ -1202,6 +1208,7 @@ function randomStudentId(excludeId = null) {
 }
 
 function startStudentView(studentId) {
+  if (playerController?.active) playerController.exit();
   if (!campus?.studentAt) return;
   const walker = campus.studentAt(studentId);
   if (!walker) return;
@@ -1471,6 +1478,7 @@ function setModeCamera({ position, target, fov }) {
 }
 
 function openWorkspaceMode(name) {
+  if (playerController?.active) playerController.exit();
   if (workspaceMode || state.coverOpen || state.switching || film?.isPlaying?.() || state.modalOpen) return;
   const panel = $(name === 'editor' ? '#editorPanel' : '#postcardPanel');
   workspaceMode = {
@@ -1538,6 +1546,19 @@ function closeWorkspaceMode({ restoreFocus = true } = {}) {
 }
 
 function setupEvents() {
+  playerController = createPlayer({
+    canvas, app, camera, controls, getCampus: () => campus, getDivision: () => division,
+    onDialog: open => { state.modalOpen = open; setModalCursor(open); },
+    beforeStart: part => {
+      if (film?.isPlaying?.()) stopFilm({silent:true});
+      if (state.studentFollow) exitStudentView({silent:true});
+      setStudentPickMode(false); exitLookMode(); stopTour(); closeSpot({stop:true}); setPetPanel(false);
+      if (division !== part) { showDivision(part, {moveCamera:false}); flyTo(getOverviewView(),0); }
+      cancelCameraTween(); pet?.setSuppressed(true); markInteracted();
+
+    },
+    afterExit: () => { pet?.setSuppressed(false); markInteracted(); showToast('已退出自由漫游'); }
+  });
   window.addEventListener('resize', resize);
   // 真正离开页面时释放天气层；bfcache 恢复（persisted）时不销毁。
   window.addEventListener('pagehide', (event) => {
@@ -1581,7 +1602,7 @@ function setupEvents() {
   });
 
   canvas.addEventListener('pointermove', (event) => {
-    if (workspaceMode || !hasCustomCursor || event.pointerType !== 'mouse') return;
+    if (workspaceMode || playerController?.active || !hasCustomCursor || event.pointerType !== 'mouse') return;
     const now = performance.now();
     if (now - lastHoverRay < 90 || isPointerDown) return;
     lastHoverRay = now;
@@ -1799,6 +1820,7 @@ function handleCustomCursor(event) {
 }
 
 function handleKeyDown(event) {
+  if (playerController?.keyDown(event)) return;
   if (workspaceMode) {
     if (event.key === 'Escape') {
       if (workspaceMode.name === 'game') workspaceModes.game.escape();
@@ -1916,6 +1938,7 @@ if (infoPhotoImg) {
 }
 
 function openSpot(id, options = {}) {
+  if (playerController?.active) playerController.exit();
   closePhotoViewer();
   if (state.studentFollow) exitStudentView();
   exitLookMode();
@@ -2066,6 +2089,7 @@ function stepSpot(direction) {
 }
 
 function startTour() {
+  if (playerController?.active) playerController.exit();
   if (state.studentFollow) exitStudentView();
   exitLookMode();
   if (state.tourActive) return;
@@ -2281,6 +2305,7 @@ function announceCampusFallback(resolvedRoute) {
  * 构建新场景 → 重置相机与日照 → 规范化 URL → toast。
  */
 function switchCampus(nextId) {
+  if (playerController?.active) playerController.exit();
   if (state.studentFollow) exitStudentView();
   exitLookMode();
   if (state.switching) return;
@@ -2422,6 +2447,7 @@ function pickSpot(clientX, clientY) {
 }
 
 function handleCanvasClick(clientX, clientY) {
+  if (playerController?.active) return;
   setPointerNdc(clientX, clientY);
   if (pet?.hitTest(null, pointerNdc)) {
     if (pet.pet()) showToast('海海很喜欢被摸头');
@@ -2746,6 +2772,7 @@ function finishRecording({ autoDownload = true } = {}) {
 }
 
 function startFilm(options = {}) {
+  if (playerController?.active) playerController.exit();
   if (division === 'junior' || workspaceMode || state.coverOpen) return false;
   if (state.studentFollow) exitStudentView();
   exitLookMode();
@@ -3150,7 +3177,9 @@ function renderFrame(now) {
   campus.updateInteriorVisibility?.(camera);
   // 影片期间相机由 js/film.js 驱动；学生视角期间相机跟随学生；
   // 两者都跳过补间、OrbitControls 回写与边界钳制。
-  if (state.studentFollow) {
+  if (playerController?.active) {
+    playerController.update(delta);
+  } else if (state.studentFollow) {
     updateStudentView();
   } else if (state.lookMode) {
     updateLookMode();
