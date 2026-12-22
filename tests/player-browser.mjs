@@ -4,6 +4,7 @@ import { FUCHENG } from '../js/campus-data.js';
 function mapTransform(w,h,b){const s=Math.min((w-24)/(b.xMax-b.xMin),(h-24)/(b.zMax-b.zMin));return {px:x=>w/2+(x-(b.xMin+b.xMax)/2)*s,py:z=>h/2+(z-(b.zMin+b.zMax)/2)*s};}
 const server=await localSite(), browser=await launchBrowser();
 const get=p=>p.evaluate(()=>window.__campusDebug.playerState);
+const cameraState=p=>p.evaluate(()=>{const d=window.__campusDebug;return {position:d.camera.position.toArray(),quaternion:d.camera.quaternion.toArray(),target:d.controls.target.toArray(),fov:d.camera.fov,enabled:d.controls.enabled,damping:d.controls.enableDamping};});
 const waitMove=async(p,old)=>{await p.evaluate(()=>window.__campusDebug.stepPlayer(8));return p.waitForFunction(old=>Math.hypot(window.__campusDebug.playerState.point[0]-old[0],window.__campusDebug.playerState.point[1]-old[1])>.06,old,{timeout:25000});};
 try {
  const page=await browser.newPage({viewport:{width:1000,height:700},reducedMotion:'reduce'});
@@ -13,6 +14,7 @@ try {
  console.log('Desktop ready');await page.locator('#playerButton').click();
  assert(await page.locator('#playerDialog').evaluate(d=>d.open));
  assert(await page.locator('#playerSpawn').isDisabled());
+ const beforeEnter=await cameraState(page);
  await page.locator('#playerGate').click();
  await page.waitForFunction(()=>!!window.__campusDebug.playerState);
  const start=await get(page);console.log('Senior gate',start);
@@ -27,6 +29,7 @@ try {
  await page.evaluate(()=>window.__campusDebug.stepPlayer());await page.screenshot({path:'/tmp/atlas-player-first.png'});
  await page.keyboard.press('Escape');assert.equal(await get(page),null);assert(!await avatar());
  assert(await page.evaluate(()=>window.__campusDebug.controls.enabled));
+ assert.deepEqual(await cameraState(page),beforeEnter);
  await page.locator('#playerButton').click();await page.locator('#playerPart').selectOption('junior');
  const box=await page.locator('#playerMap').boundingBox(), t=mapTransform(520,360,FUCHENG.districts.junior.bounds);
  const mapClick=async point=>page.mouse.click(box.x+t.px(point[0])*box.width/520,box.y+t.py(point[1])*box.height/360);
@@ -34,7 +37,10 @@ try {
  assert(await page.locator('#playerSpawn').isDisabled());
  await mapClick([-144,191]);
  assert(await page.locator('#playerSpawn').isEnabled());
- await page.locator('#playerSpawn').click();assert.equal((await get(page)).part,'junior');await page.locator('#playerExit').click();
+ await page.locator('#playerSpawn').click();const juniorStart=await get(page);
+ assert.equal(juniorStart.part,'junior');
+ assert(Math.hypot(juniorStart.point[0]+144,juniorStart.point[1]-191)<1,'map spawn lands near the click');
+ await page.locator('#playerExit').click();
  assert.deepEqual(errors,[]);await page.close();
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  console.log('Opening mobile');const mobileErrors=watchErrors(mobile);await ready(mobile,server.url+'/?nointro=1&still=1',true);
@@ -47,14 +53,51 @@ try {
  const cdp=await mobile.context().newCDPSession(mobile);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width/2,y:r.y+r.height/2}]});
  await waitMove(mobile,old);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ // Two fingers: hold forward while turning, then hold forward while dragging the view.
+ const held=await get(mobile), turn=await mobile.locator('[data-player-key=e]').boundingBox();
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width/2,y:r.y+r.height/2},{x:turn.x+turn.width/2,y:turn.y+turn.height/2}]});
+ await mobile.evaluate(()=>window.__campusDebug.stepPlayer(4));
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ const turned=await get(mobile);
+ assert(Math.hypot(turned.point[0]-held.point[0],turned.point[1]-held.point[1])>.05);
+ assert(Math.abs(Math.atan2(Math.sin(turned.yaw-held.yaw),Math.cos(turned.yaw-held.yaw)))>.1);
+ const view=await mobile.locator('#scene').boundingBox(), vx=view.x+view.width/2, vy=view.y+view.height*.4;
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width/2,y:r.y+r.height/2,id:1},{x:vx,y:vy,id:2}]});
+ await mobile.evaluate(()=>window.__campusDebug.stepPlayer(2));
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:r.x+r.width/2,y:r.y+r.height/2,id:1},{x:vx+40,y:vy,id:2}]});
+ await mobile.evaluate(()=>window.__campusDebug.stepPlayer(2));
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ const dragged=await get(mobile);
+ assert(Math.hypot(dragged.point[0]-turned.point[0],dragged.point[1]-turned.point[1])>.05);
+ assert(Math.abs(Math.atan2(Math.sin(dragged.yaw-turned.yaw),Math.cos(dragged.yaw-turned.yaw)))>.1);
+ assert.equal(await mobile.locator('.player-hud button.held').count(),0);
+ assert.equal(await mobile.evaluate(()=>scrollY),0);
  await mobile.screenshot({path:'/tmp/atlas-player-mobile.png'});
  await mobile.locator('#playerExit').tap();assert.equal(await get(mobile),null);
+ // Short landscape phones: the sticky header must not cover the HUD.
+ for(const [width,height] of [[844,390],[740,360]]){
+  await mobile.setViewportSize({width,height});
+  await mobile.evaluate(()=>window.scrollTo(0,0));
+  await mobile.locator('#playerButton').tap();await mobile.locator('#playerGate').tap();
+  const header=await mobile.locator('.site-header').boundingBox();
+  const topHud=await mobile.locator('#playerPerspective').boundingBox();
+  assert(topHud.y>=header.y+header.height,'top HUD is not under the sticky header');
+  assert(topHud.y+topHud.height<=height);
+  await mobile.locator('#playerExit').tap();assert.equal(await get(mobile),null);
+ }
  assert.deepEqual(mobileErrors,[]);await mobile.close();
  const offline=await browser.newPage({viewport:{width:1000,height:700},reducedMotion:'reduce'});
  console.log('Opening offline');const offlineErrors=watchErrors(offline);await offline.route('https://**/*',r=>r.abort());
  await ready(offline,'file://'+process.cwd()+'/hainan-middle-school.html?nointro=1&still=1',true);
  if(await offline.locator('#coverEnter').isVisible())await offline.locator('#coverEnter').click();
- await offline.locator('#playerButton').click();await offline.locator('#playerGate').click();assert(await get(offline));await offline.locator('#playerExit').click();
+ await offline.locator('#playerButton').click();await offline.locator('#playerGate').click();
+ const offlineStart=await get(offline);assert(offlineStart);
+ await offline.keyboard.down('w');await offline.evaluate(()=>window.__campusDebug.stepPlayer(4));await offline.keyboard.up('w');
+ const offlineMoved=await get(offline);
+ assert(Math.hypot(offlineMoved.point[0]-offlineStart.point[0],offlineMoved.point[1]-offlineStart.point[1])>.03);
+ await offline.locator('#playerPerspective').click();assert((await get(offline)).third);
+ await offline.locator('#playerPerspective').click();assert(!(await get(offline)).third);
+ await offline.locator('#playerExit').click();
  assert.deepEqual(offlineErrors,[]);
- console.log('PASS: desktop keyboard, avatar, map spawn, mobile held touch, offline');
+ console.log('PASS: desktop keyboard/camera restore, map spawn, mobile multi-touch/landscape, offline');
 }finally{await browser.close();server.close();}

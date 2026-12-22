@@ -32,3 +32,21 @@ test('blocked building, perimeter, trees and wall sliding',()=>{
   p=[1,1];for(let i=0;i<400;i++)p=walkPlayer(p,0,1,0,true,.055,nav);
   assert(p[1]>=PLAYER_RADIUS);
 });
+test('diagonal wall: an oblique step slides but a perpendicular push still stops',()=>{
+  const d={
+    outline:[[0,0],[20,0],[20,20],[0,20]],
+    buildings:[{footprints:[[[10,20],[20,10],[20,20]]]}],
+    obstacles:[]
+  };
+  const nav=playerNavigation(d);
+  // Just outside the x+z=30 wall, at 0.241 rather than the 0.24 clearance.
+  const p=[10,30-10-0.241*Math.SQRT2];
+  assert(nav.clearPoint(p,PLAYER_RADIUS));
+  const yaw=-Math.PI/4-0.1; // W+D points 5.7 degrees into the oblique wall.
+  const slide=walkPlayer(p,yaw,1,1,false,.055,nav);
+  assert(Math.hypot(slide[0]-p[0],slide[1]-p[1])>.01);
+  assert(slide[0]>p[0]&&slide[1]<p[1]); // moved along the wall, not through it
+  assert(nav.clearPoint(slide,PLAYER_RADIUS));
+  // A head-on push has no tangential component and must leave the player put.
+  assert.deepEqual(walkPlayer(p,-3*Math.PI/4,1,0,false,.055,nav),p);
+});

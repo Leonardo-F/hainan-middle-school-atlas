@@ -5839,6 +5839,11 @@ html.has-campus-mode { overflow: hidden; }
 @media (max-width: 680px) {
   html:not(.has-campus-mode) .app.is-player-view .stage > :is(.stage-title,.stage-meta,.stage-rail,.command-dock,.pet-panel,.pet-recall,.light-panel,.map-panel,.stage-foot,.student-pick-hint) { display:none; }
 }
+/* Short landscape phones: shrink the player stage so the sticky header and
+   both HUD rows stay on screen without scrolling the top row underneath it. */
+@media (max-width: 900px) and (max-height: 500px) {
+  .app.is-player-view .stage { height: max(260px, calc(100svh - var(--header-h) - 16px)); }
+}
 
 </style>
 </head>
@@ -68060,10 +68065,20 @@ void main() {
 	  if (!distance || (!dx && !dz)) return point;
 	  const full = [point[0]+dx,point[1]+dz];
 	  if (navigation.clearSegment(point,full,PLAYER_RADIUS)) return full;
-	  // Axis slide keeps glancing motion along walls instead of trapping the player.
-	  const x = [point[0]+dx,point[1]], z = [point[0],point[1]+dz];
-	  for (const candidate of Math.abs(dx)>=Math.abs(dz) ? [x,z] : [z,x]) {
-	    if (navigation.clearSegment(point,candidate,PLAYER_RADIUS)) return candidate;
+	  // World-axis sliding gets stuck on an oblique wall (both single-axis steps
+	  // can point into it). Sweep small turns to either side and keep the
+	  // tangential projection (cosine) of the step. This also slides along axis
+	  // walls, while pushes within 30° of a head-on hit still stop.
+	  const length = Math.hypot(dx,dz), angle = Math.atan2(dz,dx);
+	  for (let degrees = 5; degrees <= 60; degrees += 5) {
+	    for (const sign of [1,-1]) {
+	      const turn = sign * degrees * Math.PI / 180, scale = Math.cos(turn);
+	      const candidate = [
+	        point[0] + Math.cos(angle + turn) * length * scale,
+	        point[1] + Math.sin(angle + turn) * length * scale
+	      ];
+	      if (navigation.clearSegment(point,candidate,PLAYER_RADIUS)) return candidate;
+	    }
 	  }
 	  return point;
 	}
@@ -68124,7 +68139,9 @@ void main() {
 	    controls.enableDamping=false;controls.update();controls.enabled=false;
 	    player={part, navigation,point:[...selected.point],yaw:selected.yaw,pitch:0,third:false,phase:0,moving:false};
 	    clear();app.classList.add('is-student-view','is-player-view');document.body.classList.add('is-student-view');
-	    hud.hidden=false;canvas.scrollIntoView({block:'center',behavior:'instant'});mode.textContent='第三人称';mode.setAttribute('aria-pressed','false');camera.fov=66;camera.updateProjectionMatrix();
+	    // Keep the stage clear of the sticky mobile header: center scrolling can
+	    // push the top HUD controls underneath it on short viewports.
+	    hud.hidden=false;canvas.scrollIntoView({block:'nearest',behavior:'instant'});mode.textContent='第三人称';mode.setAttribute('aria-pressed','false');camera.fov=66;camera.updateProjectionMatrix();
 	    update(0);$('playerExit').focus({preventScroll:true});
 	  }
 	  function exit() {

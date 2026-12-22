@@ -59,7 +59,9 @@ export function createPlayer({ canvas, app, camera, controls, getCampus, getDivi
     controls.enableDamping=false;controls.update();controls.enabled=false;
     player={part, navigation,point:[...selected.point],yaw:selected.yaw,pitch:0,third:false,phase:0,moving:false};
     clear();app.classList.add('is-student-view','is-player-view');document.body.classList.add('is-student-view');
-    hud.hidden=false;canvas.scrollIntoView({block:'center',behavior:'instant'});mode.textContent='第三人称';mode.setAttribute('aria-pressed','false');camera.fov=66;camera.updateProjectionMatrix();
+    // Keep the stage clear of the sticky mobile header: center scrolling can
+    // push the top HUD controls underneath it on short viewports.
+    hud.hidden=false;canvas.scrollIntoView({block:'nearest',behavior:'instant'});mode.textContent='第三人称';mode.setAttribute('aria-pressed','false');camera.fov=66;camera.updateProjectionMatrix();
     update(0);$('playerExit').focus({preventScroll:true});
   }
   function exit() {

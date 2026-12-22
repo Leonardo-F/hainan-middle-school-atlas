@@ -5540,3 +5540,8 @@ html.has-campus-mode { overflow: hidden; }
 @media (max-width: 680px) {
   html:not(.has-campus-mode) .app.is-player-view .stage > :is(.stage-title,.stage-meta,.stage-rail,.command-dock,.pet-panel,.pet-recall,.light-panel,.map-panel,.stage-foot,.student-pick-hint) { display:none; }
 }
+/* Short landscape phones: shrink the player stage so the sticky header and
+   both HUD rows stay on screen without scrolling the top row underneath it. */
+@media (max-width: 900px) and (max-height: 500px) {
+  .app.is-player-view .stage { height: max(260px, calc(100svh - var(--header-h) - 16px)); }
+}

@@ -28,10 +28,20 @@ export function walkPlayer(point, yaw, forward, strafe, running, dt, navigation)
   if (!distance || (!dx && !dz)) return point;
   const full = [point[0]+dx,point[1]+dz];
   if (navigation.clearSegment(point,full,PLAYER_RADIUS)) return full;
-  // Axis slide keeps glancing motion along walls instead of trapping the player.
-  const x = [point[0]+dx,point[1]], z = [point[0],point[1]+dz];
-  for (const candidate of Math.abs(dx)>=Math.abs(dz) ? [x,z] : [z,x]) {
-    if (navigation.clearSegment(point,candidate,PLAYER_RADIUS)) return candidate;
+  // World-axis sliding gets stuck on an oblique wall (both single-axis steps
+  // can point into it). Sweep small turns to either side and keep the
+  // tangential projection (cosine) of the step. This also slides along axis
+  // walls, while pushes within 30° of a head-on hit still stop.
+  const length = Math.hypot(dx,dz), angle = Math.atan2(dz,dx);
+  for (let degrees = 5; degrees <= 60; degrees += 5) {
+    for (const sign of [1,-1]) {
+      const turn = sign * degrees * Math.PI / 180, scale = Math.cos(turn);
+      const candidate = [
+        point[0] + Math.cos(angle + turn) * length * scale,
+        point[1] + Math.sin(angle + turn) * length * scale
+      ];
+      if (navigation.clearSegment(point,candidate,PLAYER_RADIUS)) return candidate;
+    }
   }
   return point;
 }
